@@ -18,6 +18,8 @@
  */
 package org.apache.wiki.providers;
 
+import org.apache.wiki.api.providers.WLR;
+
 /**
  *  This is a provider interface which providers can implement, if they
  *  support fast checks of versions.
@@ -38,5 +40,13 @@ public interface VersioningProvider
      *  @param version The version to check
      *  @return True, if page exists; false otherwise.
      */
+    @Deprecated(since = "4.0.0", forRemoval = false)
     boolean pageExists( String page, int version );
+    /**
+     *  Return true, if page with a particular version exists.
+     *  
+     *  @param locator The page name/version to check for
+     *  @return True, if page exists; false otherwise.
+     */
+    boolean pageExists( WLR locator );
 }

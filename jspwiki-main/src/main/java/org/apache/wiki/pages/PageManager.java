@@ -28,6 +28,7 @@ import org.apache.wiki.event.WikiEventListener;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import org.apache.wiki.api.providers.WLR;
 
 
 public interface PageManager extends WikiEventListener {
@@ -77,7 +78,21 @@ public interface PageManager extends WikiEventListener {
      *  @param version If WikiPageProvider.LATEST_VERSION, then uses the latest version.
      *  @return The page contents.  If the page does not exist, returns an empty string.
      */
+    @Deprecated
     String getPureText( String page, int version );
+    /**
+     *  Returns the pure text of a page, no conversions.  Use this if you are writing something that depends on the parsing
+     *  of the page. Note that you should always check for page existence through pageExists() before attempting to fetch
+     *  the page contents.
+     *
+     *  This method is pretty similar to {@link #getPageText(String, int)}, except that it doesn't throw {@link ProviderException},
+     *  it logs and swallows them.
+     *
+     *  @param locator The name of the page to fetch./ If WikiPageProvider.LATEST_VERSION, then uses the latest version.
+     *  @return The page contents.  If the page does not exist, returns an empty string.
+     *  @since 4.0.0
+     */
+    String getPureText( WLR locator );
 
     /**
      *  Returns the pure text of a page, no conversions.  Use this if you are writing something that depends on the parsing
@@ -104,8 +119,19 @@ public interface PageManager extends WikiEventListener {
      * @param version  Version of the page to fetch
      * @return WikiText.
      */
+    @Deprecated
     String getText( String page, int version );
 
+    /**
+     *  Returns the un-HTMLized text of the given version of a page. This method also replaces the &lt; and &amp; -characters with
+     *  their respective HTML entities, thus making it suitable for inclusion on an HTML page.  If you want to have the page text
+     *  without any conversions, use {@link #getPureText(String, int)}.
+     *
+     * @param locator WikiName of the page to fetch/Version of the page to fetch
+     * @return WikiText.
+     * @since 4.0.0
+     */
+    String getText( WLR locator);
     /**
      *  Returns the un-HTMLized text of the latest version of a page. This method also replaces the &lt; and &amp; -characters with
      *  their respective HTML entities, thus making it suitable for inclusion on an HTML page.  If you want to have the page text
@@ -114,6 +140,7 @@ public interface PageManager extends WikiEventListener {
      *  @param page WikiName of the page to fetch.
      *  @return WikiText.
      */
+    @Deprecated
     default String getText( final String page ) {
         return getText( page, PageProvider.LATEST_VERSION );
     }
@@ -130,7 +157,7 @@ public interface PageManager extends WikiEventListener {
      *  @see PageManager#getPureText(Page)
      */
     default String getText( final Page page ) {
-        return getText( page.getName(), page.getVersion() );
+        return getText( new WLR(page.getName(), page.getVersion()) );
     }
 
     /**
@@ -199,10 +226,21 @@ public interface PageManager extends WikiEventListener {
      *  Finds the corresponding WikiPage object based on the page name.  It always finds
      *  the latest version of a page.
      *
-     *  @param pagereq The name of the page to look for.
+     *  @param pageName The name of the page to look for.
      *  @return A WikiPage object, or null, if the page by the name could not be found.
      */
-    Page getPage( String pagereq );
+    @Deprecated
+    Page getPage( String pageName );
+    
+     /**
+     *  Finds the corresponding WikiPage object based on the page name.  It always finds
+     *  the latest version of a page.
+     *
+     *  @param locator The name of the page to look for.
+     *  @return A WikiPage object, or null, if the page by the name could not be found.
+     *  @since 4.0.0
+     */
+    Page getPage( WLR locator );
 
     /**
      *  Finds the corresponding WikiPage object base on the page name and version.
@@ -216,6 +254,7 @@ public interface PageManager extends WikiEventListener {
      *  is no such version of the page.
      *  @since 1.6.7 (moved to PageManager on 2.11.0).
      */
+    @Deprecated
     Page getPage( String pagereq, int version );
 
     /**
@@ -226,7 +265,18 @@ public interface PageManager extends WikiEventListener {
      * @return A WikiPage object, or null, if the page does not exist
      * @throws ProviderException If there is something wrong with the page name or the repository
      */
+    @Deprecated
     Page getPageInfo( String pageName, int version ) throws ProviderException;
+    
+    /**
+     * Finds a WikiPage object describing a particular page and version.
+     *
+     * @param locator The name of the page/A version number
+     * @return A WikiPage object, or null, if the page does not exist
+     * @throws ProviderException If there is something wrong with the page name or the repository
+     * @since 4.0.0
+     */
+    Page getPageInfo( WLR locator ) throws ProviderException;
 
     /**
      * Gets a version history of page.  Each element in the returned List is a WikiPage.
@@ -235,7 +285,17 @@ public interface PageManager extends WikiEventListener {
      * @return If the page does not exist or there's some problem retrieving the version history, returns null,
      *         otherwise a List of WikiPages / Attachments, each corresponding to a different revision of the page / attachment.
      */
+    @Deprecated
     < T extends Page > List< T > getVersionHistory( String pageName );
+    
+     /**
+     * Gets a version history of page.  Each element in the returned List is a WikiPage.
+     * @since 4.0.0
+     * @param Locator The name of the page or attachment to fetch history for
+     * @return If the page does not exist or there's some problem retrieving the version history, returns null,
+     *         otherwise a List of WikiPages / Attachments, each corresponding to a different revision of the page / attachment.
+     */
+    < T extends Page > List< T > getVersionHistory( WLR Locator );
 
     /**
      *  Returns the provider name.
@@ -276,6 +336,7 @@ public interface PageManager extends WikiEventListener {
      * @return A boolean value describing the existence of a page
      * @throws ProviderException If the backend fails or the name is illegal.
      */
+    @Deprecated
     boolean pageExists( String pageName ) throws ProviderException;
 
     /**
@@ -287,7 +348,18 @@ public interface PageManager extends WikiEventListener {
      * @throws ProviderException If backend fails or name is illegal
      * @since 2.3.29
      */
+    @Deprecated
     boolean pageExists( String pageName, int version ) throws ProviderException;
+    
+     /**
+     * Checks for existence of a specific page and version on the underlying WikiPageProvider.
+     *
+     * @param locator Name of the page/version to check
+     * @return <code>true</code> if the page exists, <code>false</code> otherwise
+     * @throws ProviderException If backend fails or name is illegal
+     * @since 4.0.0
+     */
+    boolean pageExists( WLR locator ) throws ProviderException;
 
     /**
      *  Checks for existence of a specific page and version denoted by a WikiPage on the underlying WikiPageProvider.
@@ -299,7 +371,7 @@ public interface PageManager extends WikiEventListener {
      */
     default boolean pageExists( final Page page ) throws ProviderException {
         if( page != null ) {
-            return pageExists( page.getName(), page.getVersion() );
+            return pageExists( new WLR (page.getName(), page.getVersion()) );
         }
         return false;
     }
@@ -311,6 +383,7 @@ public interface PageManager extends WikiEventListener {
      *  @param page WikiName of the page.
      *  @return true, if page (or attachment) exists.
      */
+    @Deprecated
     boolean wikiPageExists( String page );
 
     /**
@@ -322,7 +395,19 @@ public interface PageManager extends WikiEventListener {
      *  @return True, if page (or alias, or attachment) exists
      *  @throws ProviderException If the provider fails.
      */
+    @Deprecated
     boolean wikiPageExists( String page, int version ) throws ProviderException;
+    
+     /**
+     *  Returns true, if the requested page (or an alias) exists with the requested version. Will check for all types of
+     *  WikiPages: wiki pages themselves, attachments and special pages (non-existant references to other pages).
+     *
+     *  @param locator Page name/Page version
+     *  @return True, if page (or alias, or attachment) exists
+     *  @throws ProviderException If the provider fails.
+     *  @since 4.0.0
+     */
+    boolean wikiPageExists( WLR locator ) throws ProviderException;
 
     /**
      *  Returns true, if the requested page (or an alias) exists, with the specified version in the WikiPage. Will check for all types of
@@ -335,7 +420,7 @@ public interface PageManager extends WikiEventListener {
      */
     default boolean wikiPageExists( final Page page ) throws ProviderException {
         if( page != null ) {
-            return wikiPageExists( page.getName(), page.getVersion() );
+            return wikiPageExists( new WLR(page.getName(), page.getVersion()) );
         }
         return false;
     }
@@ -355,6 +440,15 @@ public interface PageManager extends WikiEventListener {
      * @throws ProviderException If something goes wrong.
      */
     void deletePage( String pageName ) throws ProviderException;
+    
+     /**
+     *  Deletes a page or an attachment completely, including all versions.  If the page does not exist, does nothing.
+     *
+     * @param locator The name of the page.
+     * @throws ProviderException If something goes wrong.
+     * @since 4.0.0
+     */
+    void deletePage( WLR locator ) throws ProviderException;
 
     /**
      * Deletes an entire page, all versions, all traces.

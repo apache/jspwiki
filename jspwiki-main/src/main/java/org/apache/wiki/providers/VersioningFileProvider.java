@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  *  Provides a simple directory based repository for Wiki pages.
@@ -282,6 +283,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
      *  {@inheritDoc}
      */
     @Override
+    @Deprecated
     public String getPageText(final String page, int version) throws ProviderException {
         final AtomicReference<String> result = new AtomicReference<>();
         final int finalVersion = version; // Make it effectively final for use in lambda
@@ -691,6 +693,36 @@ public class VersioningFileProvider extends AbstractFileProvider {
         final File fromOldDir = findOldPageDir( from );
         final File toOldDir = findOldPageDir( to );
         fromOldDir.renameTo( toOldDir );
+    }
+
+    @Override
+    public boolean pageExists(WLR locator) {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    @Override
+    public Page getPageInfo(WLR locator) throws ProviderException {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    @Override
+    public String getPageText(WLR locator) throws ProviderException {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    @Override
+    public void deleteVersion(WLR locator) throws ProviderException {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    @Override
+    public void deletePage(WLR locator) throws ProviderException {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    @Override
+    public void movePage(WLR from, WLR to) throws ProviderException {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
     }
 
     /*

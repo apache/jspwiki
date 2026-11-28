@@ -58,6 +58,7 @@ public interface PageProvider extends WikiProvider {
      *  @param page The page name.
      *  @return true, if the page exists; false otherwise.
      */
+    @Deprecated
     boolean pageExists( String page );
 
     /**
@@ -67,7 +68,17 @@ public interface PageProvider extends WikiProvider {
      * @param version The version to check
      * @return True, if page exists; false otherwise.
      */
+    @Deprecated
     boolean pageExists( String page, int version );
+    
+    /**
+     * Return true, if page with a particular version exists.
+     *
+     * @param locator    The page name to check for/The version to check
+     * @return True, if page exists; false otherwise.
+     * @since 4.0.0
+     */
+    boolean pageExists( WLR locator );
 
     /**
      *  Finds pages based on the query.   Only applicable to providers which implement the FastSearch interface.  Otherwise JSPWiki
@@ -88,7 +99,18 @@ public interface PageProvider extends WikiProvider {
      *  @param version The version number
      *  @throws ProviderException If something goes wrong.
      */
+    @Deprecated
     Page getPageInfo( String page, int version ) throws ProviderException;
+    
+    /**
+     *  Returns info about the page.
+     *  
+     *  @return A filled WikiPage.
+     *  @param locator The page name/The version number
+     *  @throws ProviderException If something goes wrong.
+     *  @since 4.0.0
+     */
+    Page getPageInfo( WLR locator  ) throws ProviderException;
 
     /**
      *  Returns all pages.  Each element in the returned Collection should be a WikiPage.
@@ -123,7 +145,10 @@ public interface PageProvider extends WikiProvider {
      *  @return A collection of WikiPages.
      *  @throws ProviderException If something goes wrong.
      */
+    @Deprecated
     List< Page > getVersionHistory( String page ) throws ProviderException;
+    
+    List< Page > getVersionHistory( WLR locator ) throws ProviderException;
 
     /**
      *  Gets a specific version out of the repository.
@@ -133,7 +158,18 @@ public interface PageProvider extends WikiProvider {
      *  @return The content of the page, or null, if the page does not exist.
      *  @throws ProviderException If something goes wrong.
      */
+    @Deprecated
     String getPageText( String page, int version ) throws ProviderException;
+    
+    /**
+     *  Gets a specific version out of the repository.
+     *
+     *  @param locator Name of the page to fetch/Version of the page to fetch.
+     *  @return The content of the page, or null, if the page does not exist.
+     *  @throws ProviderException If something goes wrong.
+     *  @since 4.0.0
+     */
+    String getPageText( WLR locator ) throws ProviderException;
 
     /**
      *  Removes a specific version from the repository.  The implementations should really do no more security checks, since that is the
@@ -144,7 +180,19 @@ public interface PageProvider extends WikiProvider {
      *  @param version  Version of the page to be removed.  May be LATEST_VERSION.
      *  @throws ProviderException If the page cannot be removed for some reason.
      */
+    @Deprecated
     void deleteVersion( String pageName, int version ) throws ProviderException;
+    
+    /**
+     *  Removes a specific version from the repository.  The implementations should really do no more security checks, since that is the
+     *  domain of the PageManager.  Just delete it as efficiently as you can.
+     *
+     *  @since 2.0.17.
+     *  @param locator Name of the page to be removed./Version of the page to be removed.  May be LATEST_VERSION.
+     *  @throws ProviderException If the page cannot be removed for some reason.
+     *  @since 4.0.0
+     */
+    void deleteVersion( WLR locator ) throws ProviderException;
 
     /**
      *  Removes an entire page from the repository.  The implementations should really do no more security checks, since that is the domain
@@ -158,7 +206,22 @@ public interface PageProvider extends WikiProvider {
      *  @param pageName Name of the page to be removed completely.
      *  @throws ProviderException If the page could not be removed for some reason.
      */
+    @Deprecated
     void deletePage( String pageName ) throws ProviderException;
+    
+    /**
+     *  Removes an entire page from the repository.  The implementations should really do no more security checks, since that is the domain
+     *  of the PageManager.  Just delete it as efficiently as you can.  You should also delete any auxiliary files that belong to this page,
+     *  IF they were created by this provider.
+     *
+     *  <P>The reason why this is named differently from deleteVersion() (logically, this method should be an overloaded version) is that
+     *  I want to be absolutely sure I don't accidentally use the wrong method.  With overloading something like that happens sometimes...
+     *
+     *  @since 4.0.0
+     *  @param locator Name of the page to be removed completely.
+     *  @throws ProviderException If the page could not be removed for some reason.
+     */
+    void deletePage( WLR locator ) throws ProviderException;
 
     /**
      * Move a page
@@ -168,5 +231,15 @@ public interface PageProvider extends WikiProvider {
      * @throws ProviderException If the page could not be moved for some reason.
      */
     void movePage( String from, String to ) throws ProviderException;
+    
+    /**
+     * Move a page
+     *
+     * @param from  Name of the page to move.
+     * @param to    New name of the page.
+     * @throws ProviderException If the page could not be moved for some reason.
+     * @since 4.0.0
+     */
+    void movePage( WLR from, WLR to ) throws ProviderException;
 
 }
