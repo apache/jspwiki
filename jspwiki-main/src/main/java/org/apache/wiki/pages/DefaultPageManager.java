@@ -364,17 +364,8 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public Page getPage( final String pagereq, final int version ) {
-        try {
-            Page p = getPageInfo( pagereq, version );
-            if( p == null ) {
-                p = m_engine.getManager( AttachmentManager.class ).getAttachmentInfo( null, pagereq );
-            }
-
-            return p;
-        } catch( final ProviderException e ) {
-            LOG.error( "Unable to fetch page info for " + pagereq + " [version " + version + "]", e );
-            return null;
-        }
+        return getPage(new WLR(pagereq, version));
+       
     }
 
     /**
@@ -383,26 +374,7 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public Page getPageInfo( final String pageName, final int version) throws ProviderException {
-        if( pageName == null || pageName.isEmpty() ) {
-            throw new ProviderException( "Illegal page name '" + pageName + "'" );
-        }
-
-        Page page;
-
-        try {
-            page = m_provider.getPageInfo( pageName, version );
-        } catch( final RepositoryModifiedException e ) {
-            //  This only occurs with the latest version.
-            LOG.info( "Repository has been modified externally while fetching info for " + pageName );
-            page = m_provider.getPageInfo( pageName, version );
-            if( page != null ) {
-                m_engine.getManager( ReferenceManager.class ).updateReferences( page );
-            } else {
-                m_engine.getManager( ReferenceManager.class ).pageRemoved( Wiki.contents().page( m_engine, pageName ) );
-            }
-        }
-
-        return page;
+        return getPageInfo(new WLR(pageName, version));
     }
 
     /**
@@ -411,21 +383,8 @@ public class DefaultPageManager implements PageManager {
      */
     @Override @SuppressWarnings( "unchecked" )
     public < T extends Page > List< T > getVersionHistory( final String pageName ) {
-        List< T > c = null;
-
-        try {
-            if( pageExists( pageName ) ) {
-                c = ( List< T > )m_provider.getVersionHistory( pageName );
-            }
-
-            if( c == null ) {
-                c = ( List< T > )m_engine.getManager( AttachmentManager.class ).getVersionHistory( pageName );
-            }
-        } catch( final ProviderException e ) {
-            LOG.error( "ProviderException requesting version history for " + pageName, e );
-        }
-
-        return c;
+        return getVersionHistory(new WLR(pageName));
+      
     }
 
     /**
@@ -485,11 +444,7 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public boolean pageExists( final String pageName ) throws ProviderException {
-        if (pageName == null || pageName.isEmpty()) {
-            throw new ProviderException("Illegal page name");
-        }
-
-        return m_provider.pageExists(pageName);
+        return pageExists(new WLR(pageName));
     }
 
     /**
@@ -498,15 +453,7 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public boolean pageExists( final String pageName, final int version ) throws ProviderException {
-        if( pageName == null || pageName.isEmpty() ) {
-            throw new ProviderException( "Illegal page name" );
-        }
-
-        if( version == WikiProvider.LATEST_VERSION ) {
-            return pageExists( pageName );
-        }
-
-        return m_provider.pageExists( pageName, version );
+        return m_provider.pageExists( new WLR(pageName, version) );
     }
 
     /**
@@ -581,28 +528,8 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public void deletePage( final String pageName ) throws ProviderException {
-        final Page p = getPage( pageName );
-        if( p != null ) {
-            if( p instanceof Attachment ) {
-                m_engine.getManager( AttachmentManager.class ).deleteAttachment( ( Attachment )p );
-            } else {
-                final Collection< String > refTo = m_engine.getManager( ReferenceManager.class ).findRefersTo( pageName );
-                // May return null, if the page does not exist or has not been indexed yet.
-
-                if( m_engine.getManager( AttachmentManager.class ).hasAttachments( p ) ) {
-                    final List< Attachment > attachments = m_engine.getManager( AttachmentManager.class ).listAttachments( p );
-                    for( final Attachment attachment : attachments ) {
-                        if( refTo != null ) {
-                            refTo.remove( attachment.getName() );
-                        }
-
-                        m_engine.getManager( AttachmentManager.class ).deleteAttachment( attachment );
-                    }
-                }
-                deletePage( p );
-                fireEvent( WikiPageEvent.PAGE_DELETED, pageName );
-            }
-        }
+        deletePage(new WLR(pageName));
+        
     }
 
     /**
@@ -628,32 +555,98 @@ public class DefaultPageManager implements PageManager {
 
     @Override
     public Page getPage(WLR locator) {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-    }
+         try {
+            Page p = getPageInfo( locator );
+            if( p == null ) {
+                p = m_engine.getManager( AttachmentManager.class ).getAttachmentInfo( null, locator.getVersion() );
+            }
+
+            return p;
+        } catch( final ProviderException e ) {
+            LOG.error( "Unable to fetch page info for " + locator, e );
+            return null;
+        }    }
 
     @Override
     public Page getPageInfo(WLR locator) throws ProviderException {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-    }
+        if( locator==null || locator.getPageName() == null || locator.getPageName().isEmpty() ) {
+            throw new ProviderException( "Illegal page name '" + locator + "'" );
+        }
+
+        Page page;
+
+        try {
+            page = m_provider.getPageInfo( locator );
+        } catch( final RepositoryModifiedException e ) {
+            //  This only occurs with the latest version.
+            LOG.info( "Repository has been modified externally while fetching info for " + locator );
+            page = m_provider.getPageInfo( locator );
+            if( page != null ) {
+                m_engine.getManager( ReferenceManager.class ).updateReferences( page );
+            } else {
+                m_engine.getManager( ReferenceManager.class ).pageRemoved( Wiki.contents().page( m_engine, locator.getPageName() ) );
+            }
+        }
+
+        return page;    }
 
     @Override
-    public <T extends Page> List<T> getVersionHistory(WLR Locator) {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    public <T extends Page> List<T> getVersionHistory(WLR locator) {
+        List< T > c = null;
+
+        try {
+            if( pageExists( locator ) ) {
+                c = ( List< T > )m_provider.getVersionHistory( locator );
+            }
+
+            if( c == null ) {
+                c = ( List< T > )m_engine.getManager( AttachmentManager.class ).getVersionHistory( locator.getPageName() );
+            }
+        } catch( final ProviderException e ) {
+            LOG.error( "ProviderException requesting version history for " + locator, e );
+        }
+
+        return c;
     }
 
     @Override
     public boolean pageExists(WLR locator) throws ProviderException {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        if (locator == null || locator.getPageName() == null || locator.getPageName().isEmpty()) {
+            throw new ProviderException("Illegal page name");
+        }
+
+        return m_provider.pageExists(locator);
     }
 
     @Override
     public boolean wikiPageExists(WLR locator) throws ProviderException {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        return m_provider.pageExists(locator);
     }
 
     @Override
     public void deletePage(WLR locator) throws ProviderException {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        final Page p = getPage( locator );
+        if( p != null ) {
+            if( p instanceof Attachment ) {
+                m_engine.getManager( AttachmentManager.class ).deleteAttachment( ( Attachment )p );
+            } else {
+                final Collection< String > refTo = m_engine.getManager( ReferenceManager.class ).findRefersTo( locator );
+                // May return null, if the page does not exist or has not been indexed yet.
+
+                if( m_engine.getManager( AttachmentManager.class ).hasAttachments( p ) ) {
+                    final List< Attachment > attachments = m_engine.getManager( AttachmentManager.class ).listAttachments( p );
+                    for( final Attachment attachment : attachments ) {
+                        if( refTo != null ) {
+                            refTo.remove( attachment.getName() );
+                        }
+
+                        m_engine.getManager( AttachmentManager.class ).deleteAttachment( attachment );
+                    }
+                }
+                deletePage( p );
+                fireEvent( WikiPageEvent.PAGE_DELETED, locator );
+            }
+        }
     }
 
     /**
@@ -703,6 +696,12 @@ public class DefaultPageManager implements PageManager {
     protected final void fireEvent( final int type, final String pagename ) {
         if( WikiEventManager.isListening( this ) ) {
             WikiEventManager.fireEvent( this, new WikiPageEvent( m_engine, type, pagename ) );
+        }
+    }
+    
+    protected final void fireEvent( final int type, final WLR pagename ) {
+        if( WikiEventManager.isListening( this ) ) {
+            WikiEventManager.fireEvent( this, new WikiPageEvent( m_engine, type, pagename.toString() ) );
         }
     }
 

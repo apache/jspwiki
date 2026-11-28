@@ -281,6 +281,7 @@ public interface PageManager extends WikiEventListener {
     /**
      * Gets a version history of page.  Each element in the returned List is a WikiPage.
      *
+     * @param <T>
      * @param pageName The name of the page or attachment to fetch history for
      * @return If the page does not exist or there's some problem retrieving the version history, returns null,
      *         otherwise a List of WikiPages / Attachments, each corresponding to a different revision of the page / attachment.
@@ -290,12 +291,13 @@ public interface PageManager extends WikiEventListener {
     
      /**
      * Gets a version history of page.  Each element in the returned List is a WikiPage.
+     * @param <T>
+     * @param locator
      * @since 4.0.0
-     * @param Locator The name of the page or attachment to fetch history for
      * @return If the page does not exist or there's some problem retrieving the version history, returns null,
      *         otherwise a List of WikiPages / Attachments, each corresponding to a different revision of the page / attachment.
      */
-    < T extends Page > List< T > getVersionHistory( WLR Locator );
+    < T extends Page > List< T > getVersionHistory( WLR locator );
 
     /**
      *  Returns the provider name.

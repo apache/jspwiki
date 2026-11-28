@@ -114,13 +114,13 @@ public class CachingProvider implements PageProvider {
         }
     }
 
-    private Page getPageInfoFromCache( final String name ) throws ProviderException {
+    private Page getPageInfoFromCache( final WLR name ) throws ProviderException {
         // Sanity check; seems to occur sometimes
-        if( name == null ) {
+        if( name == null || name.getPageName() == null) {
             return null;
         }
-        return cachingManager.get( CachingManager.CACHE_PAGES, name, () -> 
-                provider.getPageInfo( new WLR(name, PageProvider.LATEST_VERSION) ) );
+        return cachingManager.get( CachingManager.CACHE_PAGES, name.toCacheName(), () -> 
+                provider.getPageInfo( new WLR(name.getPageName(), PageProvider.LATEST_VERSION) ) );
     }
 
 
@@ -142,7 +142,7 @@ public class CachingProvider implements PageProvider {
 
         final Page p;
         try {
-            p = getPageInfoFromCache( locator.getPageName() );
+            p = getPageInfoFromCache( locator );
         } catch( final ProviderException e ) {
             LOG.info( "Provider failed while trying to check if page exists: {}", locator );
             return false;
@@ -211,7 +211,7 @@ public class CachingProvider implements PageProvider {
             cachingManager.remove( CachingManager.CACHE_PAGES_TEXT, page.getName() );
             cachingManager.remove( CachingManager.CACHE_PAGES_HISTORY, page.getName() );
 
-            getPageInfoFromCache( page.getName() );
+            getPageInfoFromCache( page.toLocator());
         });
         pages.incrementAndGet();
     }
@@ -310,10 +310,7 @@ public class CachingProvider implements PageProvider {
      */
     @Override
     public List< Page > getVersionHistory( final String pageName) throws ProviderException {
-        if( pageName == null ) {
-            return null;
-        }
-        return cachingManager.get( CachingManager.CACHE_PAGES_HISTORY, pageName, () -> provider.getVersionHistory( pageName ) );
+        return getVersionHistory(new WLR(pageName));
     }
 
     /**
@@ -339,23 +336,8 @@ public class CachingProvider implements PageProvider {
      */
     @Override
     public void deleteVersion( final String pageName, final int version ) throws ProviderException {
-        //  Luckily, this is such a rare operation it is okay to synchronize against the whole thing.
-        Synchronizer.synchronize(lock, (Synchronizer.ThrowingRunnable<ProviderException>) () -> {
-            final Page cached = getPageInfoFromCache( pageName );
-            final int latestcached = ( cached != null ) ? cached.getVersion() : Integer.MIN_VALUE;
-
-            //  If we have this version cached, remove from cache.
-            if( version == PageProvider.LATEST_VERSION || version == latestcached ) {
-                cachingManager.remove( CachingManager.CACHE_PAGES, pageName );
-                cachingManager.remove( CachingManager.CACHE_PAGES_TEXT, pageName );
-            }
-
-            provider.deleteVersion( pageName, version );
-            cachingManager.remove( CachingManager.CACHE_PAGES_HISTORY, pageName );
-        });
-        if( version == PageProvider.LATEST_VERSION ) {
-            pages.decrementAndGet();
-        }
+        deleteVersion(new WLR(pageName, version));
+        
     }
 
     /**
@@ -391,7 +373,7 @@ public class CachingProvider implements PageProvider {
     @Override
     public Page getPageInfo(WLR locator) throws ProviderException {
         final Page page;
-        final Page cached = getPageInfoFromCache( locator.getPageName() );
+        final Page cached = getPageInfoFromCache( locator );
         final int latestcached = ( cached != null ) ? cached.getVersion() : Integer.MIN_VALUE;
         if( locator.getVersion() == PageProvider.LATEST_VERSION || locator.getVersion() == latestcached ) {
             page = cached;
@@ -405,7 +387,12 @@ public class CachingProvider implements PageProvider {
 
     @Override
     public List<Page> getVersionHistory(WLR locator) throws ProviderException {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        
+        if( locator==null || locator.getPageName() == null ) {
+            return null;
+        }
+        return cachingManager.get( CachingManager.CACHE_PAGES_HISTORY, locator.toCacheName(), () -> 
+                provider.getVersionHistory( locator ) );
     }
 
     @Override
@@ -418,7 +405,7 @@ public class CachingProvider implements PageProvider {
         if( locator.getVersion() == PageProvider.LATEST_VERSION ) {
             result = getTextFromCache( locator.getPageName() );
         } else {
-            final Page p = getPageInfoFromCache( locator.getPageName() );
+            final Page p = getPageInfoFromCache( locator );
 
             //  Or is this the latest version fetched by version number?
             if( p != null && p.getVersion() == locator.getVersion() ) {
@@ -433,7 +420,23 @@ public class CachingProvider implements PageProvider {
 
     @Override
     public void deleteVersion(WLR locator) throws ProviderException {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        //  Luckily, this is such a rare operation it is okay to synchronize against the whole thing.
+        Synchronizer.synchronize(lock, (Synchronizer.ThrowingRunnable<ProviderException>) () -> {
+            final Page cached = getPageInfoFromCache( locator );
+            final int latestcached = ( cached != null ) ? cached.getVersion() : Integer.MIN_VALUE;
+
+            //  If we have this version cached, remove from cache.
+            if( locator.getVersion() == PageProvider.LATEST_VERSION || locator.getVersion() == latestcached ) {
+                cachingManager.remove( CachingManager.CACHE_PAGES, locator.toCacheName() );
+                cachingManager.remove( CachingManager.CACHE_PAGES_TEXT, locator.toCacheName() );
+            }
+
+            provider.deleteVersion( locator );
+            cachingManager.remove( CachingManager.CACHE_PAGES_HISTORY, locator.toCacheName() );
+        });
+        if( locator.getVersion() == PageProvider.LATEST_VERSION ) {
+            pages.decrementAndGet();
+        }
     }
 
     @Override
