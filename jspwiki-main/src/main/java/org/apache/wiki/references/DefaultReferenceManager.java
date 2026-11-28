@@ -521,7 +521,8 @@ public class DefaultReferenceManager extends BasePageFilter implements Reference
      */
     @Override
     public void pageRemoved( final Page page ) {
-        pageRemoved( page.getName() );
+        if (page!=null)
+            pageRemoved( page.getName() );
     }
 
     private void pageRemoved( final String pageName ) {

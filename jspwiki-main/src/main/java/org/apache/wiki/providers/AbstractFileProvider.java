@@ -236,7 +236,7 @@ public abstract class AbstractFileProvider implements PageProvider {
     @Deprecated
     @Override
     public String getPageText( final String page, final int version ) throws ProviderException {
-        return getPageText( page );
+        return getPageText( new WLR(page, version) );
     }
     
     @Override
@@ -409,6 +409,7 @@ public abstract class AbstractFileProvider implements PageProvider {
 
         final Page p = Wiki.contents().page( m_engine, locator.getPageName() );
         p.setLastModified( new Date( file.lastModified() ) );
+        p.setVersion(p.getVersion());
 
         return p;
     }

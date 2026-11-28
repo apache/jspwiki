@@ -169,37 +169,38 @@ public class WikiPageAdapterProvider implements PageProvider {
 
     @Override
     public boolean pageExists(WLR locator) {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        return pageExists(locator.getPageName(), locator.getVersion());
     }
 
     @Override
     public Page getPageInfo(WLR locator) throws ProviderException {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        return getPageInfo(locator.getPageName(), locator.getVersion());
     }
 
     @Override
     public List<Page> getVersionHistory(WLR locator) throws ProviderException {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        return getVersionHistory(locator.getPageName());
     }
 
     @Override
     public String getPageText(WLR locator) throws ProviderException {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        return getPageText(locator.getPageName(), locator.getVersion());
     }
 
     @Override
     public void deleteVersion(WLR locator) throws ProviderException {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        deleteVersion(locator.getPageName(), locator.getVersion());
     }
 
     @Override
     public void deletePage(WLR locator) throws ProviderException {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+
+        deletePage(locator.getPageName());
     }
 
     @Override
     public void movePage(WLR from, WLR to) throws ProviderException {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        movePage(from.getPageName(), to.getPageName());
     }
 
 }

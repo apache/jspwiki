@@ -41,6 +41,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.apache.wiki.api.providers.WLR;
 import org.apache.wiki.event.WikiPageRenameEvent;
 import org.apache.wiki.security.EventUtil;
 
@@ -73,79 +74,8 @@ public class DefaultPageRenamer implements PageRenamer {
      */
     @Override
     public String renamePage( final Context context, final String renameFrom, final String renameTo, final boolean changeReferrers ) throws WikiException {
-        //  Sanity checks first
-        if( renameFrom == null || renameFrom.isEmpty() ) {
-            throw new WikiException( "From name may not be null or empty" );
-        }
-        if( renameTo == null || renameTo.isEmpty() ) {
-            throw new WikiException( "To name may not be null or empty" );
-        }
-       
-        //  Clean up the "to" -name so that it does not contain anything illegal
-        final String renameToClean = MarkupParser.cleanLink( renameTo.trim() );
-        if( renameToClean.equals( renameFrom ) ) {
-            throw new WikiException( "You cannot rename the page to itself" );
-        }
+        return renamePage(context, new WLR(renameFrom),new WLR(renameTo), changeReferrers);
         
-        //  Preconditions: "from" page must exist, and "to" page must not yet exist.
-        final Engine engine = context.getEngine();
-        final Page fromPage = engine.getManager( PageManager.class ).getPage( renameFrom );
-        if( fromPage == null ) {
-            throw new WikiException("No such page "+renameFrom);
-        }
-        Page toPage = engine.getManager( PageManager.class ).getPage( renameToClean );
-        if( toPage != null ) {
-            throw new WikiException( "Page already exists " + renameToClean );
-        }
-        
-        final Set< String > referrers = getReferencesToChange( fromPage, renameToClean, engine );
-
-        //  Do the actual rename by changing from the frompage to the topage, including all the attachments
-        //  Remove references to attachments under old name
-        final List< Attachment > attachmentsOldName = engine.getManager( AttachmentManager.class ).listAttachments( fromPage );
-        for( final Attachment att: attachmentsOldName ) {
-            final Page fromAttPage = engine.getManager( PageManager.class ).getPage( att.getName() );
-            engine.getManager( ReferenceManager.class ).pageRemoved( fromAttPage );
-        }
-
-        engine.getManager( PageManager.class ).getProvider().movePage( renameFrom, renameToClean );
-        if( engine.getManager( AttachmentManager.class ).attachmentsEnabled() ) {
-            engine.getManager( AttachmentManager.class ).getCurrentProvider().moveAttachmentsForPage( renameFrom, renameToClean );
-        }
-        
-        //  Add a comment to the page notifying what changed.  This adds a new revision to the repo with no actual change.
-        toPage = engine.getManager( PageManager.class ).getPage( renameToClean );
-        if( toPage == null ) {
-            throw new ProviderException( "Rename seems to have failed for some strange reason - please check logs!" );
-        }
-        toPage.setAttribute( Page.CHANGENOTE, fromPage.getName() + " ==> " + toPage.getName() );
-        toPage.setAuthor( context.getCurrentUser().getName() );
-        engine.getManager( PageManager.class ).putPageText( toPage, engine.getManager( PageManager.class ).getPureText( toPage ) );
-
-        //  Update the references
-        engine.getManager( ReferenceManager.class ).pageRemoved( fromPage );
-        engine.getManager( ReferenceManager.class ).updateReferences( toPage );
-
-        //  Update referrers
-        if( changeReferrers ) {
-            updateReferrers( context, fromPage, toPage, referrers );
-        }
-
-        //  re-index the page including its attachments
-        engine.getManager( SearchManager.class ).reindexPage( toPage );
-        
-        final Collection< Attachment > attachmentsNewName = engine.getManager( AttachmentManager.class ).listAttachments( toPage );
-        for( final Attachment att:attachmentsNewName ) {
-            final Page toAttPage = engine.getManager( PageManager.class ).getPage( att.getName() );
-            // add reference to attachment under new page name
-            engine.getManager( ReferenceManager.class ).updateReferences( toAttPage );
-            engine.getManager( SearchManager.class ).reindexPage( att );
-        }
-
-        firePageRenameEvent( renameFrom, renameToClean, context );
-
-        //  Done, return the new name.
-        return renameToClean;
     }
 
     /**
@@ -416,6 +346,91 @@ public class DefaultPageRenamer implements PageRenamer {
         }
         
         return original;
+    }
+
+    @Override
+    public String renamePage(Context context, WLR renameFrom, WLR renameTo, boolean changeReferrers) throws WikiException {
+        //  Sanity checks first
+        if( renameFrom == null || renameFrom.getPageName()==null || renameFrom.getPageName().isEmpty() ) {
+            throw new WikiException( "From name may not be null or empty" );
+        }
+        if( renameTo == null || renameTo.getPageName()==null || renameTo.getPageName().isEmpty() ) {
+            throw new WikiException( "To name may not be null or empty" );
+        }
+       
+        //  Clean up the "to" -name so that it does not contain anything illegal
+        final String renameToClean = MarkupParser.cleanLink( renameTo.getPageName().trim() );
+        if( renameToClean.equals( renameFrom.getPageName() ) ) {
+            throw new WikiException( "You cannot rename the page to itself" );
+        }
+        
+        //  Preconditions: "from" page must exist, and "to" page must not yet exist.
+        final Engine engine = context.getEngine();
+        final Page fromPage = engine.getManager( PageManager.class ).getPage( renameFrom );
+        if( fromPage == null ) {
+            throw new WikiException("No such page "+renameFrom);
+        }
+        Page toPage = engine.getManager( PageManager.class ).getPage( renameToClean );
+        if( toPage != null ) {
+            throw new WikiException( "Page already exists " + renameToClean );
+        }
+        
+        final Set< String > referrers = getReferencesToChange( fromPage, renameToClean, engine );
+
+        //  Do the actual rename by changing from the frompage to the topage, including all the attachments
+        //  Remove references to attachments under old name
+        final List< Attachment > attachmentsOldName = engine.getManager( AttachmentManager.class ).listAttachments( fromPage );
+        for( final Attachment att: attachmentsOldName ) {
+            final Page fromAttPage = engine.getManager( PageManager.class ).getPage( att.getName() );
+            engine.getManager( ReferenceManager.class ).pageRemoved( fromAttPage );
+        }
+
+        engine.getManager( PageManager.class ).getProvider().movePage( renameFrom, new WLR(renameToClean) );
+        if( engine.getManager( AttachmentManager.class ).attachmentsEnabled() ) {
+            engine.getManager( AttachmentManager.class ).getCurrentProvider().moveAttachmentsForPage( renameFrom.getPageName(), renameToClean );
+        }
+        
+        //  Add a comment to the page notifying what changed.  This adds a new revision to the repo with no actual change.
+        toPage = engine.getManager( PageManager.class ).getPage( renameToClean );
+        if( toPage == null ) {
+            throw new ProviderException( "Rename seems to have failed for some strange reason - please check logs!" );
+        }
+        toPage.setAttribute( Page.CHANGENOTE, fromPage.getName() + " ==> " + toPage.getName() );
+        toPage.setAuthor( context.getCurrentUser().getName() );
+        engine.getManager( PageManager.class ).putPageText( toPage, engine.getManager( PageManager.class ).getPureText( toPage ) );
+
+        //  Update the references
+        engine.getManager( ReferenceManager.class ).pageRemoved( fromPage );
+        engine.getManager( ReferenceManager.class ).updateReferences( toPage );
+
+        //  Update referrers
+        if( changeReferrers ) {
+            updateReferrers( context, fromPage, toPage, referrers );
+        }
+
+        //  re-index the page including its attachments
+        engine.getManager( SearchManager.class ).reindexPage( toPage );
+        
+        final Collection< Attachment > attachmentsNewName = engine.getManager( AttachmentManager.class ).listAttachments( toPage );
+        for( final Attachment att:attachmentsNewName ) {
+            final Page toAttPage = engine.getManager( PageManager.class ).getPage( att.getName() );
+            // add reference to attachment under new page name
+            engine.getManager( ReferenceManager.class ).updateReferences( toAttPage );
+            engine.getManager( SearchManager.class ).reindexPage( att );
+        }
+
+        firePageRenameEvent( renameFrom, new WLR(renameToClean), context );
+
+        //  Done, return the new name.
+        return renameToClean;
+    }
+
+    @Override
+    public void firePageRenameEvent(WLR oldName, WLR newName, Context context) {
+        if( WikiEventManager.isListening(this) ) {
+            WikiEventManager.fireEvent(this, EventUtil.applyFrom(
+                    new WikiPageRenameEvent(this, oldName.toCacheName(), newName.toString() ), context) );
+        }
     }
 
 }

@@ -183,6 +183,18 @@ public class CachingProvider implements PageProvider {
         return getPageText(new WLR(pageName, version));
         
     }
+    private String getTextFromCache( final WLR locator ) throws ProviderException {
+        if( locator == null ) {
+            return null;
+        }
+
+        return cachingManager.get( CachingManager.CACHE_PAGES_TEXT, locator.toCacheName(), () -> {
+            if( pageExists( locator ) ) {
+                return provider.getPageText( locator );
+            }
+            return null;
+        } );
+    }
 
     private String getTextFromCache( final String pageName ) throws ProviderException {
         if( pageName == null ) {
@@ -207,9 +219,9 @@ public class CachingProvider implements PageProvider {
             page.setLastModified( new Date() );
 
             // Refresh caches properly
-            cachingManager.remove( CachingManager.CACHE_PAGES, page.getName() );
-            cachingManager.remove( CachingManager.CACHE_PAGES_TEXT, page.getName() );
-            cachingManager.remove( CachingManager.CACHE_PAGES_HISTORY, page.getName() );
+            cachingManager.remove( CachingManager.CACHE_PAGES, page.toLocator().toCacheName() );
+            cachingManager.remove( CachingManager.CACHE_PAGES_TEXT, page.toLocator().toCacheName());
+            cachingManager.remove( CachingManager.CACHE_PAGES_HISTORY, page.toLocator().toCacheName());
 
             getPageInfoFromCache( page.toLocator());
         });
@@ -227,7 +239,7 @@ public class CachingProvider implements PageProvider {
             // Make sure that all pages are in the cache.
             Synchronizer.synchronize(lock, () -> {
                 for( final Page p : all ) {
-                    cachingManager.put( CachingManager.CACHE_PAGES,  p.getName(), p );
+                    cachingManager.put( CachingManager.CACHE_PAGES,  p.toLocator().toCacheName(), p );
                 }
                 allRequested.set( true );
             });
@@ -285,7 +297,7 @@ public class CachingProvider implements PageProvider {
         if( page != null && !page.hasMetadata() ) {
             final RenderingManager mgr = engine.getManager( RenderingManager.class );
             try {
-                final String data = provider.getPageText( page.getName(), page.getVersion() );
+                final String data = provider.getPageText( page.toLocator() );
                 final Context ctx = Wiki.context().create( engine, page );
                 final MarkupParser parser = mgr.getParser( ctx, data );
 
@@ -409,7 +421,7 @@ public class CachingProvider implements PageProvider {
 
             //  Or is this the latest version fetched by version number?
             if( p != null && p.getVersion() == locator.getVersion() ) {
-                result = getTextFromCache( locator.getPageName() );
+                result = getTextFromCache( locator );
             } else {
                 result = provider.getPageText( locator );
             }

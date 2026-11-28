@@ -189,17 +189,7 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public String getPureText( final String page, final int version ) {
-        String result = null;
-        try {
-            result = getPageText( page, version );
-        } catch( final ProviderException e ) {
-            LOG.error( "ProviderException getPureText for page " + page + " [version " + version + "]", e );
-        } finally {
-            if( result == null ) {
-                result = "";
-            }
-        }
-        return result;
+        return getPureText(new WLR(page, version));
     }
 
     /**
@@ -208,8 +198,8 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public String getText( final String page, final int version ) {
-        final String result = getPureText( page, version );
-        return TextUtil.replaceEntities( result );
+        return getText(new WLR(page, version));
+       
     }
 
     @Override
@@ -517,7 +507,7 @@ public class DefaultPageManager implements PageManager {
         if( page instanceof Attachment ) {
             m_engine.getManager( AttachmentManager.class ).deleteVersion( ( Attachment )page );
         } else {
-            m_provider.deleteVersion( page.getName(), page.getVersion() );
+            m_provider.deleteVersion( page.toLocator() );
             // FIXME: If this was the latest, reindex Lucene, update RefMgr
         }
     }
@@ -539,18 +529,29 @@ public class DefaultPageManager implements PageManager {
     @Override
     public void deletePage( final Page page ) throws ProviderException {
         fireEvent( WikiPageEvent.PAGE_DELETE_REQUEST, page.getName() );
-        m_provider.deletePage( page.getName() );
+        m_provider.deletePage( page.toLocator());
         fireEvent( WikiPageEvent.PAGE_DELETED, page.getName() );
     }
 
     @Override
     public String getPureText(WLR locator) {
-        return getPureText(locator.getPageName(), locator.getVersion());
+        String result = null;
+        try {
+            result = getPageText( locator );
+        } catch( final ProviderException e ) {
+            LOG.error( "ProviderException getPureText for page " + locator, e );
+        } finally {
+            if( result == null ) {
+                result = "";
+            }
+        }
+        return result;
     }
 
     @Override
     public String getText(WLR locator) {
-        return getText(locator.getPageName(), locator.getVersion());
+         final String result = getPureText( locator );
+        return TextUtil.replaceEntities( result );
     }
 
     @Override
@@ -558,14 +559,15 @@ public class DefaultPageManager implements PageManager {
          try {
             Page p = getPageInfo( locator );
             if( p == null ) {
-                p = m_engine.getManager( AttachmentManager.class ).getAttachmentInfo( null, locator.getVersion() );
+                p = m_engine.getManager( AttachmentManager.class ).getAttachmentInfo( locator.getPageName(), locator.getVersion() );
             }
 
             return p;
         } catch( final ProviderException e ) {
             LOG.error( "Unable to fetch page info for " + locator, e );
             return null;
-        }    }
+        }
+    }
 
     @Override
     public Page getPageInfo(WLR locator) throws ProviderException {
@@ -647,6 +649,30 @@ public class DefaultPageManager implements PageManager {
                 fireEvent( WikiPageEvent.PAGE_DELETED, locator );
             }
         }
+    }
+
+    @Override
+    public String getPageText(WLR locator) throws ProviderException {
+        if (locator == null || locator.getPageName() == null || locator.getPageName().isEmpty()) {
+            throw new ProviderException( "Illegal page name" );
+        }
+        String text;
+
+        try {
+            text = m_provider.getPageText( locator );
+        } catch ( final RepositoryModifiedException e ) {
+            //  This only occurs with the latest version.
+            LOG.info( "Repository has been modified externally while fetching page " + locator );
+
+            //  Empty the references and yay, it shall be recalculated
+            final Page p = m_provider.getPageInfo( locator );
+
+            m_engine.getManager( ReferenceManager.class ).updateReferences( p );
+            fireEvent( WikiPageEvent.PAGE_REINDEX, p.getName() );
+            text = m_provider.getPageText( locator );
+        }
+
+        return text;
     }
 
     /**

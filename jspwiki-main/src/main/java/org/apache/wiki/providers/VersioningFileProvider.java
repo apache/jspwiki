@@ -438,6 +438,20 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
         return list;
     }
+    
+    @Override
+    public List< Page > getVersionHistory( final WLR page ) throws ProviderException {
+         final ArrayList< Page > list = new ArrayList<>();
+        final int latest = findLatestVersion( page.getPageName() );
+        for( int i = latest; i > 0; i-- ) {
+            final Page info = getPageInfo( page.getPageName(), i );
+            if( info != null ) {
+                list.add( info );
+            }
+        }
+
+        return list;
+    }
 
     /*
      * Support for migration of simple properties created by the FileSystemProvider when coming under Versioning management.
@@ -536,11 +550,11 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
     @Override
     public boolean pageExists(WLR locator) {
-        //final int latest = findLatestVersion( locator.getPageName() );
+        final int latest = findLatestVersion( locator.getPageName() );
         // a page without history in OLD/ is version 1, see getPageInfo()
-        //if( locator.getVersion() == PageProvider.LATEST_VERSION || locator.getVersion() == latest || ( locator.getVersion() == 1 && latest == -1 ) ) {
-        //    return pageExists( locator );
-        //}
+        if( locator.getVersion() == PageProvider.LATEST_VERSION || locator.getVersion() == latest || ( locator.getVersion() == 1 && latest == -1 ) ) {
+            return pageExists( locator.getPageName() );
+        }
 
         final File dir = findOldPageDir( locator.getPageName() );
         if( !dir.exists() || !dir.isDirectory() ) {

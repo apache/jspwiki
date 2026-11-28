@@ -64,7 +64,10 @@ public interface PageManager extends WikiEventListener {
      * @return The page content as a raw string
      * @throws ProviderException If the backend has issues.
      */
+    @Deprecated
     String getPageText( String pageName, int version ) throws ProviderException;
+    
+    String getPageText( WLR locator ) throws ProviderException;
 
     /**
      *  Returns the pure text of a page, no conversions.  Use this if you are writing something that depends on the parsing
