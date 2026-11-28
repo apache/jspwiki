@@ -74,6 +74,7 @@
     String user = wikiSession.getUserPrincipal().getName();
     String action  = request.getParameter("action");
     String ok      = request.getParameter("ok");
+    String space      = request.getParameter("space");
     String preview = request.getParameter("preview");
     String cancel  = request.getParameter("cancel");
     String append  = request.getParameter("append");

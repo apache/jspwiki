@@ -16,11 +16,16 @@
 package org.apache.wiki.api.providers;
 
 /**
- * Wiki Locator Record.
+ * Wiki Locator Record. Used to uniquely identify a specific wiki page
  *
  * @since 4.0.0
  */
 public class WLR {
+
+    /**
+     * i.e. the default space.
+     */
+    public static final String GLOAL_SPACE = "global";
 
     @Override
     public String toString() {
@@ -29,15 +34,27 @@ public class WLR {
 
     public WLR() {
     }
+
     public WLR(String pageName) {
         this.pageName = pageName;
     }
+
     public WLR(String pageName, int version) {
         this.pageName = pageName;
         this.version = version;
     }
     private String pageName;
     private int version = PageProvider.LATEST_VERSION;
+    private String space = GLOAL_SPACE;
+
+    public String getSpace() {
+        return space;
+    }
+
+    public WLR setSpace(String space) {
+        this.space = space;
+        return this;
+    }
 
     public String getPageName() {
         return pageName;
@@ -56,7 +73,7 @@ public class WLR {
         this.version = version;
         return this;
     }
-    
+
     public String toCacheName() {
         return this.pageName;
     }
