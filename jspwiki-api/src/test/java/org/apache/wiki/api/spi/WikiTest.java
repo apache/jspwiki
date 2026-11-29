@@ -28,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletContext;
 import java.util.Properties;
+import org.apache.wiki.api.providers.WLR;
 
 
 @ExtendWith( MockitoExtension.class )
@@ -49,7 +50,8 @@ public class WikiTest {
         Assertions.assertNull( Wiki.acls().acl() );
         Assertions.assertNull( Wiki.acls().entry() );
         Assertions.assertNull( Wiki.contents().attachment( null, null, null ) );
-        Assertions.assertNull( Wiki.contents().page( null, null ) );
+        Assertions.assertNull( Wiki.contents().page( null, (String)null ) );
+        Assertions.assertNull( Wiki.contents().page( null, (WLR)null ) );
         Assertions.assertNull( Wiki.context().create( null, null ) );
         Assertions.assertNull( Wiki.engine().find( conf ) );
         Assertions.assertNull( Wiki.engine().find( conf, properties ) );

@@ -21,6 +21,7 @@ package org.apache.wiki.api.spi;
 import org.apache.wiki.api.core.Attachment;
 import org.apache.wiki.api.core.Engine;
 import org.apache.wiki.api.core.Page;
+import org.apache.wiki.api.providers.WLR;
 
 
 public class ContentsSPITestImpl implements ContentsSPI {
@@ -32,6 +33,11 @@ public class ContentsSPITestImpl implements ContentsSPI {
 
     @Override
     public Page page( final Engine engine, final String name ) {
+        return null;
+    }
+
+    @Override
+    public Page page(Engine engine, WLR locator) {
         return null;
     }
 

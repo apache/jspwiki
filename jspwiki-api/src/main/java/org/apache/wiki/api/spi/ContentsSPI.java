@@ -53,9 +53,13 @@ public interface ContentsSPI {
      * Creates a {@link Page} instance.
      *
      * @param engine The Engine that owns this page.
+     * @param locator
      * @locator locator   The name of the page.
      * @return new {@link Page} instance.
+     * @since 4.0.0
      */
-    Page page( Engine engine, WLR locator );
+    default Page page( Engine engine, WLR locator ) {
+        return page(engine, locator.getPageName());
+    }
 
 }
