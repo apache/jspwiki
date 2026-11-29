@@ -115,6 +115,24 @@
             <filename name ="*.jar" />
         </fileset>
     </copy>
+    <!-- copy the OpenID Connect module and its runtime dependencies (pac4j and friends) to both deployments;
+         enable it per deployment by setting jspwiki.authorizer and the oidc filters as documented in web.xml -->
+    <copy todir="${jspwiki.woas.assembly.dir}/webapps/personal/WEB-INF/lib" overwrite="true" flatten="true">
+        <fileset dir="${basedir}/../jspwiki-oidc/target">
+            <filename name ="*.jar" />
+        </fileset>
+        <fileset dir="${basedir}/../jspwiki-oidc/target/dependency">
+            <filename name ="*.jar" />
+        </fileset>
+    </copy>
+    <copy todir="${jspwiki.woas.assembly.dir}/webapps/department/WEB-INF/lib" overwrite="true" flatten="true">
+        <fileset dir="${basedir}/../jspwiki-oidc/target">
+            <filename name ="*.jar" />
+        </fileset>
+        <fileset dir="${basedir}/../jspwiki-oidc/target/dependency">
+            <filename name ="*.jar" />
+        </fileset>
+    </copy>
     <!-- make the start scripts executable -->
     <chmod dir="${jspwiki.woas.assembly.dir}" includes="*.sh" perm="ugo+x"/>        
     <chmod dir="${jspwiki.woas.assembly.dir}/bin" includes="*.sh" perm="ugo+x"/>        

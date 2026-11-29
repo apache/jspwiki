@@ -161,6 +161,11 @@ public final class ClassUtil {
 
     /**
      * It will first attempt to instantiate the class directly from the className, and will then try to prefix it with the packageName.
+     * <p>
+     * Prefers the calling thread's context classloader over the classloader that loaded this class: in a deployment where an
+     * optional module's jar lives only in a child classloader (for example a per-webapp {@code WEB-INF/lib} in a multi-webapp
+     * build, with this class loaded from a shared, parent classloader), the parent classloader can never see the child's classes,
+     * while the context classloader a servlet container sets for the thread handling that webapp's requests and lifecycle can.
      *
      * @param packageName A package name (such as "org.apache.wiki.plugins").
      * @param className The class name to find.
@@ -169,10 +174,12 @@ public final class ClassUtil {
      */
     @SuppressWarnings( "unchecked" )
     public static < T > Class< T > findClass( final String packageName, final String className ) throws ClassNotFoundException {
+        final ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+        final ClassLoader cl = contextLoader != null ? contextLoader : ClassUtil.class.getClassLoader();
         try {
-            return ( Class< T > )ClassUtil.class.getClassLoader().loadClass( className );
+            return ( Class< T > )cl.loadClass( className );
         } catch( final ClassNotFoundException e ) {
-            return ( Class< T > )ClassUtil.class.getClassLoader().loadClass( packageName + "." + className );
+            return ( Class< T > )cl.loadClass( packageName + "." + className );
         }
     }
     

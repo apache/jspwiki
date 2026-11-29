@@ -20,7 +20,7 @@ under the License.
 
 * _3.0.2-git-4_
 
-* Fix for [JSPWIKI-94](https://issues.apache.org/jira/browse/JSPWIKI-94): the jspwiki-oidc module's filter class was not found by the portable build's separate webapp classloaders; jspwiki-bom, jspwiki-portable and its build.xml now carry and copy the module's runtime dependencies the same way the other portable plugins do
+* Fix for [JSPWIKI-94](https://issues.apache.org/jira/browse/JSPWIKI-94): per Alex's testing notes on the PR, `ClassUtil.findClass(String, String)` now consults the calling thread's context classloader before the classloader that loaded jspwiki-util, so an authorizer class whose jar is visible only to a webapp's own classloader (as in the portable build) can still be found; jspwiki-oidc now copies its pac4j runtime dependencies at build time, and jspwiki-bom and jspwiki-portable's build.xml carry and copy the module and those dependencies into both portable webapps the same way the other portable plugins do
 
 **2026-11-27  Arturo Bernal (abernal AT apache DOT org)**
 
