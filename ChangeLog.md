@@ -16,11 +16,24 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+**2026-11-29  Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.2-git-4_
+
+* Fix for [JSPWIKI-94](https://issues.apache.org/jira/browse/JSPWIKI-94): the jspwiki-oidc module's filter class was not found by the portable build's separate webapp classloaders; jspwiki-bom, jspwiki-portable and its build.xml now carry and copy the module's runtime dependencies the same way the other portable plugins do
+
 **2026-11-27  Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.2-git-3_
 
 * Fix for [JSPWIKI-94](https://issues.apache.org/jira/browse/JSPWIKI-94): the OpenID Connect logout redirect sent to the identity provider lost the web application's context path, sending the user back to the server root instead of the wiki; the module's README now also notes that a page ACL can only use a Keycloak role declared in `jspwiki.oidc.roles`
+
+**2026-11-27  Alex O'Ree (alexoree AT apache DOT org)**
+
+* _3.0.2-git-2_
+* [JSPWIKI-1393](https://issues.apache.org/jira/browse/JSPWIKI-1393)  fix for forbidden page having a strange html title
+* [JSPWIKI-1389](https://issues.apache.org/jira/browse/JSPWIKI-1389) fix for portable build and the never ending classpath issues 
+* [JSPWIKI-1392](https://issues.apache.org/jira/browse/JSPWIKI-1392) see jira for details
 
 **2026-11-20  Arturo Bernal (abernal AT apache DOT org)**
 
@@ -38,6 +51,11 @@ under the License.
 * Fix for [JSPWIKI-1374](https://issues.apache.org/jira/browse/JSPWIKI-1374) Make the PostgreSQL user database script run on PostgreSQL
 * Fix for [JSPWIKI-1381](https://issues.apache.org/jira/browse/JSPWIKI-1381) Related to JSPWIKI-1207. Look for the ehcache configuration with the class loader of the thread too
 * Fix f9r [JSPWIKI-1371](https://issues.apache.org/jira/browse/JSPWIKI-1371) SearchManagerTest failed once in the CI of the release branch with an extra page ThisPage in the result. Ehcache now supports the "portable" build style deployments
+* Bump `org.codehaus.mojo:clirr-maven-plugin` from 2.8 to 2.9 ([PR#647](https://github.com/apache/jspwiki/pull/647))
+* Bump `org.sonarsource.scanner.maven:sonar-maven-plugin` from 5.8.0.7211 to 5.9.0.7382 ([PR#648](https://github.com/apache/jspwiki/pull/648))
+* Fix for [JSPWIKI-1384](https://issues.apache.org/jira/browse/JSPWIKI-1384): move `SampleAjaxPlugin` from the main sources to the test sources
+* Fix for [JSPWIKI-1387](https://issues.apache.org/jira/browse/JSPWIKI-1387): a user who logs in to a locked account with the right password is told that the account is locked, instead of "Not a valid login"
+* Fix for [JSPWIKI-1391](https://issues.apache.org/jira/browse/JSPWIKI-1391): the CSS of a `%%add-css` block is not shown before the script has turned it into a style element
 
 **2026-11-17  Arturo Bernal (abernal AT apache DOT org)**
 
