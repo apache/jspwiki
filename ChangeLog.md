@@ -16,6 +16,11 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+**2026-11-29  Alex O'Ree (alexoree AT apache DOT org)**
+
+* _3.0.2-git-3_
+* [JSPWIKI-1394](https://issues.apache.org/jira/browse/JSPWIKI-1394)  fix for several issues flagged by sonarqube. Affects RSSGenerator (NPE fix), CookieTag (set the secure flag when needed), ShortURLConstructor (logging issue), fckconfig.js (disables a reference to a nonexistent website) and the wysiwyg editor's DOM parser.
+
 **2026-11-27  Alex O'Ree (alexoree AT apache DOT org)**
 
 * _3.0.2-git-2_
