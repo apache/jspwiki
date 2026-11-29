@@ -21,6 +21,7 @@ package org.apache.wiki.api.spi;
 import org.apache.wiki.api.core.Attachment;
 import org.apache.wiki.api.core.Engine;
 import org.apache.wiki.api.core.Page;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -45,6 +46,16 @@ public interface ContentsSPI {
      * @param name   The name of the page.
      * @return new {@link Page} instance.
      */
+    @Deprecated
     Page page( Engine engine, String name );
+
+    /**
+     * Creates a {@link Page} instance.
+     *
+     * @param engine The Engine that owns this page.
+     * @locator locator   The name of the page.
+     * @return new {@link Page} instance.
+     */
+    Page page( Engine engine, WLR locator );
 
 }

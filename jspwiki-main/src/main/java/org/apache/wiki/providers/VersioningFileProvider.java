@@ -129,51 +129,17 @@ public class VersioningFileProvider extends AbstractFileProvider {
         final File oldpages = new File( getPageDirectory(), PAGEDIR );
         return new File( oldpages, mangleName( page ) );
     }
-
-    /**
-     *  Goes through the repository and decides which version is the newest one in that directory.
-     *
-     *  @return Latest version number in the repository, or -1, if there is no page in the repository.
-     */
-
-    // FIXME: This is relatively slow.
-    /*
-    private int findLatestVersion( String page )
-    {
-        File pageDir = findOldPageDir( page );
-
-        String[] pages = pageDir.list( new WikiFileFilter() );
-
-        if( pages == null )
-        {
-            return -1; // No such thing found.
+    
+    
+    
+    protected File findOldPageDir(final WLR locator) throws ProviderException {
+        if (locator == null || locator.getPageName() == null) {
+            throw new ProviderException("Page may NOT be null in the provider!");
         }
-
-        int version = -1;
-
-        for( int i = 0; i < pages.length; i++ )
-        {
-            int cutpoint = pages[i].indexOf( '.' );
-            if( cutpoint > 0 )
-            {
-                String pageNum = pages[i].substring( 0, cutpoint );
-
-                try
-                {
-                    int res = Integer.parseInt( pageNum );
-
-                    if( res > version )
-                    {
-                        version = res;
-                    }
-                }
-                catch( NumberFormatException e ) {} // It's okay to skip these.
-            }
-        }
-
-        return version;
+        return new File(getSpaceDirectory(locator.getSpace()), mangleName(locator.getPageName()) + FILE_EXT);
     }
-*/
+
+  
     private int findLatestVersion( final String page ) {
         int version = -1;
 
@@ -682,7 +648,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
             final File pageDir = findOldPageDir( locator.getPageName() );
             final File previousFile = new File( pageDir, latest + FILE_EXT );
-            final File pageFile = findPage(locator.getPageName());
+            final File pageFile = findPage(locator);
             try( final InputStream in = new BufferedInputStream( Files.newInputStream( previousFile.toPath() ) );
                  final OutputStream out = new BufferedOutputStream( Files.newOutputStream( pageFile.toPath() ) ) ) {
                 if( previousFile.exists() ) {
@@ -734,13 +700,13 @@ public class VersioningFileProvider extends AbstractFileProvider {
     @Override
     public void movePage(WLR from, WLR to) throws ProviderException {
         // Move the file itself
-        final File fromFile = findPage( from.getPageName() );
-        final File toFile = findPage( to.getPageName() );
+        final File fromFile = findPage( from );
+        final File toFile = findPage( to );
         fromFile.renameTo( toFile );
 
         // Move any old versions
-        final File fromOldDir = findOldPageDir( from.getPageName() );
-        final File toOldDir = findOldPageDir( to.getPageName() );
+        final File fromOldDir = findOldPageDir( from );
+        final File toOldDir = findOldPageDir( to );
         fromOldDir.renameTo( toOldDir );
     }
 

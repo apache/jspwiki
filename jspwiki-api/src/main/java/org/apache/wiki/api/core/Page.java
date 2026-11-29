@@ -190,5 +190,19 @@ public interface Page extends Cloneable, Comparable< Page > {
      * @return locator
      */
     WLR toLocator();
+    /**
+     * The space that this page belongs to. Defaults to {@link WLR#GLOAL_SPACE}
+     * @see WLR#GLOAL_SPACE
+     * @param space 
+     * @since 4.0.0
+     */
+    void setSpace(String space);
+    /**
+     * The space that this page belongs to. Defaults to {@link WLR#GLOAL_SPACE}
+     * @see WLR#GLOAL_SPACE
+     * @return space 
+     * @since 4.0.0
+     */
+    String getSpace();
 
 }

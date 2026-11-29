@@ -21,6 +21,7 @@ package org.apache.wiki.api.spi;
 import org.apache.wiki.api.core.Attachment;
 import org.apache.wiki.api.core.Engine;
 import org.apache.wiki.api.core.Page;
+import org.apache.wiki.api.providers.WLR;
 
 
 public class ContentsDSL {
@@ -50,8 +51,20 @@ public class ContentsDSL {
      * @param name   The name of the page.
      * @return new {@link Page} instance.
      */
+    @Deprecated
     public Page page( final Engine engine, final String name ) {
         return contentsSPI.page( engine, name );
+    }
+    
+    /**
+     * Creates a {@link Page} instance.
+     *
+     * @param engine The Engine that owns this page.
+     * @param locator   The name of the page.
+     * @return new {@link Page} instance.
+     */
+    public Page page( final Engine engine, final WLR locator ) {
+        return contentsSPI.page( engine, locator );
     }
 
 }

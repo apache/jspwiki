@@ -29,7 +29,7 @@ public class WLR {
 
     @Override
     public String toString() {
-        return "WLR{" + "pageName=" + pageName + ", version=" + version + '}';
+        return "WLR{" + "pageName=" + pageName + ", version=" + version + ", space=" + space + '}';
     }
 
     public WLR() {
@@ -75,6 +75,6 @@ public class WLR {
     }
 
     public String toCacheName() {
-        return this.pageName;
+        return this.space + ":" + this.pageName;
     }
 }

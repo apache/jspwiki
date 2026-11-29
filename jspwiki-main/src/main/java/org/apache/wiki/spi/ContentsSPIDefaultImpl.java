@@ -22,6 +22,7 @@ import org.apache.wiki.WikiPage;
 import org.apache.wiki.api.core.Attachment;
 import org.apache.wiki.api.core.Engine;
 import org.apache.wiki.api.core.Page;
+import org.apache.wiki.api.providers.WLR;
 import org.apache.wiki.api.spi.ContentsSPI;
 
 
@@ -46,5 +47,13 @@ public class ContentsSPIDefaultImpl implements ContentsSPI {
     @Override
     public Page page( final Engine engine, final String name ) {
         return new WikiPage( engine, name );
+    }
+    
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Page page( final Engine engine, final WLR locator ) {
+        return new WikiPage( engine, locator );
     }
 }

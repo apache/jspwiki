@@ -39,7 +39,9 @@ import org.apache.wiki.api.providers.WLR;
 // FIXME: We need to rethink how metadata is being used - probably the author, date, etc. should also be part of the metadata.  We also
 //        need to figure out the metadata lifecycle.
 public class WikiPage implements Page {
+    private String           m_space = WLR.GLOAL_SPACE;
 
+    
     private final String     m_name;
     private final Engine     m_engine;
     private       String     m_wiki;
@@ -60,6 +62,20 @@ public class WikiPage implements Page {
     public WikiPage( final Engine engine, final String name ) {
         m_engine = engine;
         m_name = name;
+        m_wiki = engine.getApplicationName();
+    }
+    
+    /**
+     * Create a new WikiPage using a given engine and name.
+     *
+     * @param engine The Engine that owns this page.
+     * @param locator   The name of the page.
+     */
+    public WikiPage( final Engine engine, final WLR locator ) {
+        m_engine = engine;
+        m_name = locator.getPageName();
+        m_space = locator.getSpace();
+        //TODO should we also set the version here too?
         m_wiki = engine.getApplicationName();
     }
 
@@ -378,8 +394,22 @@ public class WikiPage implements Page {
 
     @Override
     public WLR toLocator() {
-        //TODO add additional descriptors here as needed
-        return new WLR(getName(), getVersion());
+        //add additional descriptors here as needed
+        return new WLR(getName(), getVersion()).setSpace(m_space);
+    }
+
+    @Override
+    public void setSpace(String space) {
+        if (space == null || space.isEmpty()) {
+            m_space = WLR.GLOAL_SPACE;
+        } else {
+            m_space = space;
+        }
+    }
+
+    @Override
+    public String getSpace() {
+        return m_space;
     }
 
 }

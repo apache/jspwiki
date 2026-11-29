@@ -212,6 +212,13 @@ public abstract class AbstractFileProvider implements PageProvider {
         return new File( m_pageDirectory, mangleName( page ) + FILE_EXT );
     }
 
+    protected File findPage(final WLR locator) throws ProviderException {
+        if (locator == null || locator.getPageName() == null) {
+            throw new ProviderException("Page may NOT be null in the provider!");
+        }
+        return new File(getSpaceDirectory(locator.getSpace()), mangleName(locator.getPageName()) + FILE_EXT);
+    }
+
     /**
      *  {@inheritDoc}
      */
@@ -296,7 +303,7 @@ public abstract class AbstractFileProvider implements PageProvider {
      */
     @Override
     public void putPageText( final Page page, final String text ) throws ProviderException {
-        final File file = findPage( page.getName() );
+        final File file = findPage( page.toLocator() );
         try( final PrintWriter out = new PrintWriter( new OutputStreamWriter( Files.newOutputStream( file.toPath() ), m_encoding ) ) ) {
             out.print( obfuscate(text) );
         } catch( final IOException e ) {
@@ -402,12 +409,12 @@ public abstract class AbstractFileProvider implements PageProvider {
     }
     @Override
     public Page getPageInfo( final WLR locator ) throws ProviderException {
-        final File file = findPage( locator.getPageName() );
+        final File file = findPage( locator );
         if( !file.exists() ) {
             return null;
         }
 
-        final Page p = Wiki.contents().page( m_engine, locator.getPageName() );
+        final Page p = Wiki.contents().page( m_engine, locator );
         p.setLastModified( new Date( file.lastModified() ) );
         p.setVersion(p.getVersion());
 
@@ -458,8 +465,10 @@ public abstract class AbstractFileProvider implements PageProvider {
      @Override
     public void deleteVersion( final WLR locator ) throws ProviderException {
         if( locator.getVersion() == WikiProvider.LATEST_VERSION ) {
-            final File f = findPage( locator.getPageName() );
-            f.delete();
+            final File f = findPage( locator );
+            if (!f.delete()) {
+                f.deleteOnExit();
+            }
         }
     }
 
@@ -474,8 +483,10 @@ public abstract class AbstractFileProvider implements PageProvider {
     
     @Override
     public void deletePage( final WLR pageName ) throws ProviderException {
-        final File f = findPage( pageName.getPageName() );
-        f.delete();
+        final File f = findPage( pageName );
+        if (!f.delete()) {
+            f.deleteOnExit();
+        }
     }
 
     /**
@@ -591,4 +602,31 @@ public abstract class AbstractFileProvider implements PageProvider {
         movePage(from.getPageName(), to.getPageName());
     }
 
+    protected String resolveSpace(final String space) {
+        if (space == null || space.isBlank() || WLR.GLOAL_SPACE.equalsIgnoreCase(space)) {
+            return WLR.GLOAL_SPACE;
+        }
+        // Reject path separators / traversal segments
+        if (space.contains("..") || space.indexOf('/') >= 0 || space.indexOf('\\') >= 0) {
+            throw new IllegalArgumentException("Invalid space name: " + space);
+        }
+        return space;
+    }
+
+    protected File getSpaceDirectory(final String space) {
+        final String normalizedSpace = resolveSpace(space);
+        final File baseDir = new File(m_pageDirectory);
+        if (WLR.GLOAL_SPACE.equals(normalizedSpace)) {
+            return baseDir;
+        }
+        final File spaceDir = new File(new File(baseDir, "spaces"), mangleName(normalizedSpace));
+        if (!spaceDir.exists()) {
+            spaceDir.mkdirs();
+        }
+        return spaceDir;
+    }
+
+   
+
+    
 }
