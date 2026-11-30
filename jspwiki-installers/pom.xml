@@ -156,6 +156,12 @@
               <requires>
                 <require>tomcat</require>
               </requires>
+              <!-- modern rpm auto-generates a "group(jspwiki)" requirement from files owned by that group in
+                   %files, and refuses to install unless something provides it; this package creates that group
+                   itself in %pre, so it also declares that it provides it -->
+              <provides>
+                <provide>group(jspwiki)</provide>
+              </provides>
               <defaultDirmode>750</defaultDirmode>
               <defaultFilemode>640</defaultFilemode>
               <defaultUsername>root</defaultUsername>

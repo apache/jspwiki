@@ -20,7 +20,7 @@ under the License.
 
 * _3.0.2-git-4_
 
-* New module [JSPWIKI-1397](https://issues.apache.org/jira/browse/JSPWIKI-1397): `jspwiki-installers` builds a .deb (always) and an .rpm (under the `rpm` profile) that install JSPWiki.war for deployment under a Linux distribution's own Tomcat package, with config and data directories under the Filesystem Hierarchy Standard; see its README for what was tested and found, including a Jakarta/javax Tomcat incompatibility that blocks this approach on today's Fedora
+* New module [JSPWIKI-1397](https://issues.apache.org/jira/browse/JSPWIKI-1397): `jspwiki-installers` builds a .deb (always) and an .rpm (under the `rpm` profile) that install JSPWiki.war for deployment under a Linux distribution's own Tomcat package, with config and data directories under the Filesystem Hierarchy Standard; tested end to end on Debian 12 + tomcat10 and on Fedora 45 + tomcat (both Jakarta-based Tomcat 10.1), see the module's README for what was found along the way
 
 **2026-11-29  Alex O'Ree (alexoree AT apache DOT org)**
 

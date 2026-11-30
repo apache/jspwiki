@@ -44,23 +44,26 @@ confirm JSPWiki serves its home page and writes its data files) in Docker contai
   `.deb`, added `tomcat` to the `jspwiki` group, started Tomcat as that user — the
   wiki came up at `/jspwiki/`, pages/work/user and group databases were created
   under `/var/lib/jspwiki` with the right ownership.
-- **`fedora:41` + `tomcat` (javax, Tomcat 9.0.109): does not work, and cannot with
-  this packaging approach.** Fedora 41's only `tomcat` package is Tomcat 9.0.x,
-  which is `javax.servlet`-based (Servlet 4.0). `JSPWiki.war` is built against
-  Jakarta Servlet 5.0+ (`jakarta.servlet`), so the webapp's listeners fail with
-  `NoClassDefFoundError: jakarta/servlet/...` — this is a binary incompatibility
-  between the two servlet namespaces, not something a WAR or packaging change can
-  paper over. Fedora does not currently package a Jakarta-capable Tomcat (checked
-  `dnf list --available '*tomcat*'` on fedora:41: no `tomcat10`/`tomcat11` package
-  exists, only a one-way `tomcat-jakartaee-migration` tool for the opposite
-  direction). Until Fedora ships one, only JSPWiki 2.12.x (still `javax`-based)
-  can realistically be packaged against Fedora's own Tomcat; 3.0.x needs either a
-  newer Fedora release with a Jakarta Tomcat, or a differently-packaged
-  self-contained Tomcat bundle (more work, and against Fedora's own packaging
-  guidelines against bundling).
+- **`fedora:latest` (Fedora 45) + `tomcat` (Jakarta, Tomcat 10.1.61): works**, the
+  same way. Note that this package's `tomcat.service` also carries its own
+  `ProtectSystem=strict`/`ReadWritePaths=` sandboxing (same as Debian/Ubuntu's),
+  so the systemd drop-in below is needed here too, not just on Debian.
+- **`fedora:41` (EOL by the time of this testing) + `tomcat` (javax, Tomcat
+  9.0.109): does not and cannot work.** An earlier round of testing used this
+  image without checking it was still Fedora's current release; a second opinion
+  (thanks!) caught the mistake, and testing against `fedora:latest` instead found
+  that Fedora had already moved on. Left here as a cautionary note for future
+  testing: always re-check the Fedora release actually in use is current before
+  drawing a conclusion like "Fedora can't run this."
 
 Found and fixed along the way, both confirmed by rebuilding and reinstalling:
 
+Found and fixed along the way, each confirmed by rebuilding and reinstalling:
+
+- Current `rpm` (as shipped by Fedora 45) auto-generates a `group(jspwiki)`
+  dependency from the package's files being owned by that group, and refuses to
+  install unless something provides it — even though the package's own `%pre`
+  creates that very group. Fixed by also declaring `<provides><provide>group(jspwiki)</provide></provides>`.
 - `rpm-maven-plugin`'s per-`<mapping>` `filemode` is also applied to the directory
   that mapping's files are installed into when no plugin-wide default is relied on
   instead (its `dirmode` field has no public setter, so it cannot be overridden
