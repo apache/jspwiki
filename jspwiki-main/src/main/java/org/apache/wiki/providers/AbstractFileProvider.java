@@ -123,46 +123,23 @@ public abstract class AbstractFileProvider implements PageProvider {
         
         if( !f.exists() ) {
             if( !f.mkdirs() ) {
-                LOG.error("could not mkdir to " + f.getAbsolutePath() + " retrying using java.io.tmpdir");
-                m_pageDirectory = TextUtil.getCanonicalFilePathProperty( properties, PROP_PAGEDIR,
-                        System.getProperty( "java.io.tmpdir" ) + File.separator + "jspwiki-files" );
-                f = new File( m_pageDirectory );
-            } else {
-                LOG.info(f.getAbsolutePath() + " mkdir worked");
-            }
-        } else {
-            LOG.info(f.getAbsolutePath() + " exists");
-        }
-        if( !f.exists() ) {
-            if( !f.mkdirs() ) {
-                LOG.error("could not mkdir to " + f.getAbsolutePath() + " retrying using java.io.tmpdir");
-                m_pageDirectory = TextUtil.getCanonicalFilePathProperty( properties, PROP_PAGEDIR,
-                        System.getenv("TMPDIR" ) + File.separator + "jspwiki-files" );
-                f = new File( m_pageDirectory );
-            }else {
-                LOG.info(f.getAbsolutePath() + " mkdir worked");
-            }
-        } else {
-            LOG.info(f.getAbsolutePath() + " exists");
-        }
-        if( !f.exists() ) {
-            if( !f.mkdirs() ) {
-                LOG.error("could not mkdir to " + f.getAbsolutePath() + " retrying using system temp directory");
-                if (SystemUtils.IS_OS_LINUX) {
-                    m_pageDirectory = File.separator +"tmp" + File.separator+ "jspwiki-files" ;
-                } else if (SystemUtils.IS_OS_WINDOWS) {
+                if (properties.getProperty(PROP_PAGEDIR) == null) {
+                    LOG.error("could not mkdir to " + f.getAbsolutePath() + " retrying using java.io.tmpdir. Any and all"
+                            + " wiki page changes will not persist!. Also note that " + 
+                            PROP_PAGEDIR + " setting is NOT set in jspwiki-custom.properties. This is probably during a first boot up type"
+                                    + " of scenario and hopefully you hit Install.jsp to set up the configuration.", new Exception(PROP_PAGEDIR + " is not set"));
                     m_pageDirectory = TextUtil.getCanonicalFilePathProperty( properties, PROP_PAGEDIR,
-                    System.getenv("TEMP") + File.separator + "jspwiki-files");
-                } else {
-                    LOG.error(f.getAbsolutePath() + " unknown os");
-                }
-                f = new File( m_pageDirectory );
+                            System.getProperty( "java.io.tmpdir" ) + File.separator + "jspwiki-files" );
+                    f = new File( m_pageDirectory );
+                } 
+                //else we'll throw in the next block
             } else {
-                LOG.info(f.getAbsolutePath() + " mkdir worked");
+                LOG.debug(f.getAbsolutePath() + " mkdir worked");
             }
         } else {
-            LOG.info(f.getAbsolutePath() + " exists");
+            LOG.debug(f.getAbsolutePath() + " exists");
         }
+        
         if( !f.exists() ) {
             if( !f.mkdirs() ) {
                 throw new IOException( "Failed to create page directory " + f.getAbsolutePath() + ", please check property " + PROP_PAGEDIR +
