@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    purge)
+        if getent group jspwiki >/dev/null; then
+            delgroup --system jspwiki || true
+        fi
+        rm -rf /var/lib/jspwiki /var/log/jspwiki
+    ;;
+esac
+
+exit 0

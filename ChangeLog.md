@@ -16,6 +16,12 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+**2026-11-30  Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.2-git-3_
+
+* New module [JSPWIKI-1397](https://issues.apache.org/jira/browse/JSPWIKI-1397): `jspwiki-installers` builds a .deb (always) and an .rpm (under the `rpm` profile) that install JSPWiki.war for deployment under a Linux distribution's own Tomcat package, with config and data directories under the Filesystem Hierarchy Standard; see its README for what was tested and found, including a Jakarta/javax Tomcat incompatibility that blocks this approach on today's Fedora
+
 **2026-11-27  Alex O'Ree (alexoree AT apache DOT org)**
 
 * _3.0.2-git-2_

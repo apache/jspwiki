@@ -1,0 +1,61 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+        # a dedicated group lets any of the several Tomcat packages (tomcat, tomcat9, tomcat10,
+        # each with their own service account name) write to JSPWiki's data and log directories
+        # without this package having to guess which one is installed; add that service account
+        # to this group after install: usermod -aG jspwiki <tomcat-service-user>
+        if ! getent group jspwiki >/dev/null; then
+            addgroup --system jspwiki
+        fi
+
+        for dir in /var/lib/jspwiki /var/log/jspwiki; do
+            mkdir -p "$dir"
+            chown root:jspwiki "$dir"
+            chmod 2770 "$dir"
+        done
+        chown root:jspwiki /etc/jspwiki/jspwiki-custom.properties
+        chmod 640 /etc/jspwiki/jspwiki-custom.properties
+
+        for name in tomcat9 tomcat10 tomcat; do
+            unit=
+            for unitdir in /lib/systemd/system /usr/lib/systemd/system /etc/systemd/system; do
+                if [ -e "$unitdir/$name.service" ]; then
+                    unit="$unitdir/$name.service"
+                    break
+                fi
+            done
+            [ -n "$unit" ] || continue
+
+            # best-effort: drop the example Context into this Tomcat package's own conf
+            # directory if one is not already there; otherwise leave the example under
+            # /usr/share/doc/jspwiki for the admin to place manually
+            tomcat_conf="/etc/$name"
+            if [ -d "$tomcat_conf/Catalina" ] && [ ! -e "$tomcat_conf/Catalina/localhost/jspwiki.xml" ]; then
+                mkdir -p "$tomcat_conf/Catalina/localhost"
+                cp /usr/share/doc/jspwiki/tomcat-context-example.xml "$tomcat_conf/Catalina/localhost/jspwiki.xml"
+                chmod 644 "$tomcat_conf/Catalina/localhost/jspwiki.xml"
+                echo "jspwiki: installed the Tomcat Context fragment into $tomcat_conf/Catalina/localhost/jspwiki.xml"
+            fi
+
+            # this unit's own ProtectSystem=strict/ReadWritePaths= sandboxing (ships with the
+            # Tomcat package itself) would otherwise block writes to JSPWiki's directories even
+            # with the correct Unix group, so extend it with a drop-in
+            dropin_dir="/etc/systemd/system/$name.service.d"
+            if [ ! -e "$dropin_dir/jspwiki.conf" ]; then
+                mkdir -p "$dropin_dir"
+                printf '[Service]\nReadWritePaths=/var/lib/jspwiki /var/log/jspwiki\n' > "$dropin_dir/jspwiki.conf"
+                echo "jspwiki: added $dropin_dir/jspwiki.conf so $name.service can write to /var/lib/jspwiki and /var/log/jspwiki"
+                echo "jspwiki: run 'systemctl daemon-reload' and restart $name for this to take effect"
+            fi
+        done
+
+        if command -v systemctl >/dev/null 2>&1; then
+            systemctl daemon-reload || true
+        fi
+    ;;
+esac
+
+exit 0

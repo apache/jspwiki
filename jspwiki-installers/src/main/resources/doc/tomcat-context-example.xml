@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Points this distribution's Tomcat at the JSPWiki.war installed by the jspwiki
+  package, instead of copying/unpacking it into Tomcat's own webapps directory.
+
+  On Debian/Ubuntu, this file is placed automatically (see the package's postinst)
+  under /etc/tomcat9/Catalina/localhost/jspwiki.xml, /etc/tomcat10/..., or
+  /etc/tomcat/..., whichever of those Tomcat packages is already installed.
+
+  On Fedora/RHEL, or if none of the above applied, copy it yourself to this
+  Tomcat's own conf/Catalina/localhost/jspwiki.xml, then restart Tomcat.
+
+  After that, the wiki is reachable at http://localhost:8080/jspwiki/
+-->
+<Context path="/jspwiki" docBase="/usr/share/jspwiki/JSPWiki.war">
+  <Parameter name="jspwiki.custom.config" value="/etc/jspwiki/jspwiki-custom.properties" override="false" />
+</Context>

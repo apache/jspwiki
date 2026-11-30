@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Licensed to the Apache Software Foundation (ASF) under one
+  or more contributor license agreements.  See the NOTICE file
+  distributed with this work for additional information
+  regarding copyright ownership.  The ASF licenses this file
+  to you under the Apache License, Version 2.0 (the
+  "License"); you may not use this file except in compliance
+  with the License.  You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing,
+  software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND, either express or implied.  See the License for the
+  specific language governing permissions and limitations
+  under the License.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+
+  <parent>
+    <groupId>org.apache.jspwiki</groupId>
+    <artifactId>jspwiki-builder</artifactId>
+    <version>3.0.2-SNAPSHOT</version>
+  </parent>
+
+  <modelVersion>4.0.0</modelVersion>
+  <artifactId>jspwiki-installers</artifactId>
+  <packaging>pom</packaging>
+  <name>Apache JSPWiki Linux installers</name>
+  <description>
+    Builds a .deb package that installs the JSPWiki.war under a distribution's own Tomcat
+    package, with jspwiki-custom.properties and data directories under the Filesystem
+    Hierarchy Standard (/etc/jspwiki, /var/lib/jspwiki, /var/log/jspwiki), instead of the
+    WAR's own defaults, which fall under the Tomcat install directory and are not writable
+    by a locked-down service account (JSPWIKI-1396). An .rpm counterpart is built under the
+    "rpm" profile, which requires rpmbuild (the rpm-build package on Fedora/RHEL, or the rpm
+    package on Debian/Ubuntu) to be present on the build machine.
+  </description>
+
+  <properties>
+    <plugin.jdeb.version>1.15</plugin.jdeb.version>
+    <plugin.rpm.version>2.5.0</plugin.rpm.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>jspwiki-war</artifactId>
+      <version>${project.version}</version>
+      <type>war</type>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>copy-war</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>${project.groupId}</groupId>
+                  <artifactId>jspwiki-war</artifactId>
+                  <version>${project.version}</version>
+                  <type>war</type>
+                  <destFileName>JSPWiki.war</destFileName>
+                </artifactItem>
+              </artifactItems>
+              <outputDirectory>${project.build.directory}/payload</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.vafer</groupId>
+        <artifactId>jdeb</artifactId>
+        <version>${plugin.jdeb.version}</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals>
+              <goal>jdeb</goal>
+            </goals>
+            <configuration>
+              <skipPOMs>false</skipPOMs>
+              <controlDir>${basedir}/src/deb/control</controlDir>
+              <dataSet>
+                <data>
+                  <src>${project.build.directory}/payload/JSPWiki.war</src>
+                  <type>file</type>
+                  <mapper>
+                    <type>perm</type>
+                    <prefix>/usr/share/jspwiki</prefix>
+                  </mapper>
+                </data>
+                <data>
+                  <src>${basedir}/src/main/resources/etc/jspwiki/jspwiki-custom.properties</src>
+                  <type>file</type>
+                  <conffile>true</conffile>
+                  <mapper>
+                    <type>perm</type>
+                    <prefix>/etc/jspwiki</prefix>
+                  </mapper>
+                </data>
+                <data>
+                  <src>${basedir}/src/main/resources/doc/tomcat-context-example.xml</src>
+                  <type>file</type>
+                  <mapper>
+                    <type>perm</type>
+                    <prefix>/usr/share/doc/jspwiki</prefix>
+                  </mapper>
+                </data>
+              </dataSet>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!-- needs rpmbuild (the rpm-build package on Fedora/RHEL, or the rpm package on Debian/Ubuntu) on the build machine -->
+    <profile>
+      <id>rpm</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>rpm-maven-plugin</artifactId>
+            <version>${plugin.rpm.version}</version>
+            <executions>
+              <execution>
+                <id>build-rpm</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>rpm</goal>
+                </goals>
+              </execution>
+            </executions>
+            <configuration>
+              <license>Apache License, Version 2.0</license>
+              <distribution>JSPWiki</distribution>
+              <group>Applications/Internet</group>
+              <packager>Apache JSPWiki</packager>
+              <description>${project.description}</description>
+              <requires>
+                <require>tomcat</require>
+              </requires>
+              <defaultDirmode>750</defaultDirmode>
+              <defaultFilemode>640</defaultFilemode>
+              <defaultUsername>root</defaultUsername>
+              <defaultGroupname>jspwiki</defaultGroupname>
+              <mappings>
+                <!-- relying on defaultDirmode/defaultFilemode/defaultUsername/defaultGroupname below: rpm-maven-plugin's
+                     dirmode is not a settable Mojo parameter (package-private setter), and an explicit per-mapping
+                     filemode on a mapping that carries sources gets applied to the directory it is installed into as
+                     well, leaving out the execute bit directories need to be traversed -->
+                <mapping>
+                  <directory>/usr/share/jspwiki</directory>
+                  <sources>
+                    <source>
+                      <location>${project.build.directory}/payload/JSPWiki.war</location>
+                    </source>
+                  </sources>
+                </mapping>
+                <mapping>
+                  <directory>/etc/jspwiki</directory>
+                  <configuration>noreplace</configuration>
+                  <sources>
+                    <source>
+                      <location>${basedir}/src/main/resources/etc/jspwiki/jspwiki-custom.properties</location>
+                    </source>
+                  </sources>
+                </mapping>
+                <mapping>
+                  <directory>/usr/share/doc/jspwiki</directory>
+                  <sources>
+                    <source>
+                      <location>${basedir}/src/main/resources/doc/tomcat-context-example.xml</location>
+                    </source>
+                  </sources>
+                </mapping>
+                <mapping>
+                  <directory>/var/lib/jspwiki</directory>
+                  <directoryIncluded>true</directoryIncluded>
+                  <filemode>2770</filemode>
+                </mapping>
+                <mapping>
+                  <directory>/var/log/jspwiki</directory>
+                  <directoryIncluded>true</directoryIncluded>
+                  <filemode>2770</filemode>
+                </mapping>
+              </mappings>
+              <preinstallScriptlet>
+                <scriptFile>${basedir}/src/rpm/scripts/preinst.sh</scriptFile>
+                <fileEncoding>utf-8</fileEncoding>
+              </preinstallScriptlet>
+              <postinstallScriptlet>
+                <scriptFile>${basedir}/src/rpm/scripts/postinst.sh</scriptFile>
+                <fileEncoding>utf-8</fileEncoding>
+              </postinstallScriptlet>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+
+</project>
