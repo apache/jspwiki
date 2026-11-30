@@ -18,9 +18,14 @@ under the License.
 -->
 **2026-11-30  Arturo Bernal (abernal AT apache DOT org)**
 
-* _3.0.2-git-3_
+* _3.0.2-git-4_
 
 * New module [JSPWIKI-1397](https://issues.apache.org/jira/browse/JSPWIKI-1397): `jspwiki-installers` builds a .deb (always) and an .rpm (under the `rpm` profile) that install JSPWiki.war for deployment under a Linux distribution's own Tomcat package, with config and data directories under the Filesystem Hierarchy Standard; see its README for what was tested and found, including a Jakarta/javax Tomcat incompatibility that blocks this approach on today's Fedora
+
+**2026-11-29  Alex O'Ree (alexoree AT apache DOT org)**
+
+* _3.0.2-git-3_
+* [JSPWIKI-1394](https://issues.apache.org/jira/browse/JSPWIKI-1394)  fix for several issues flagged by sonarqube. Affects RSSGenerator (NPE fix), CookieTag (set the secure flag when needed), ShortURLConstructor (logging issue), fckconfig.js (disables a reference to a nonexistent website) and the wysiwyg editor's DOM parser.
 
 **2026-11-27  Alex O'Ree (alexoree AT apache DOT org)**
 

@@ -181,6 +181,9 @@ public interface RSSGenerator extends Initializable {
      */
     // FIXME: Replicates Feed.format().
     static String format( String s ) {
+        if (s == null) {
+            return "";
+        }
         s = TextUtil.replaceString( s, "&", "&amp;" );
         s = TextUtil.replaceString( s, "<", "&lt;" );
         s = TextUtil.replaceString( s, "]]>", "]]&gt;" );
