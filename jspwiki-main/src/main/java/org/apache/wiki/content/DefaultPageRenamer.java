@@ -370,7 +370,8 @@ public class DefaultPageRenamer implements PageRenamer {
         if( fromPage == null ) {
             throw new WikiException("No such page "+renameFrom);
         }
-        Page toPage = engine.getManager( PageManager.class ).getPage( renameToClean );
+        Page toPage = engine.getManager( PageManager.class ).getPage( 
+                new WLR(renameToClean).setSpace(renameTo.getSpace())  );
         if( toPage != null ) {
             throw new WikiException( "Page already exists " + renameToClean );
         }
@@ -381,7 +382,8 @@ public class DefaultPageRenamer implements PageRenamer {
         //  Remove references to attachments under old name
         final List< Attachment > attachmentsOldName = engine.getManager( AttachmentManager.class ).listAttachments( fromPage );
         for( final Attachment att: attachmentsOldName ) {
-            final Page fromAttPage = engine.getManager( PageManager.class ).getPage( att.getName() );
+            final Page fromAttPage = engine.getManager( PageManager.class ).getPage( 
+                    new WLR(att.getName()).setSpace(renameTo.getSpace()) );
             engine.getManager( ReferenceManager.class ).pageRemoved( fromAttPage );
         }
 
@@ -391,13 +393,14 @@ public class DefaultPageRenamer implements PageRenamer {
         }
         
         //  Add a comment to the page notifying what changed.  This adds a new revision to the repo with no actual change.
-        toPage = engine.getManager( PageManager.class ).getPage( renameToClean );
+        toPage = engine.getManager( PageManager.class ).getPage( new WLR(renameToClean).setSpace(renameTo.getSpace()) );
         if( toPage == null ) {
             throw new ProviderException( "Rename seems to have failed for some strange reason - please check logs!" );
         }
-        toPage.setAttribute( Page.CHANGENOTE, fromPage.getName() + " ==> " + toPage.getName() );
+        toPage.setAttribute( Page.CHANGENOTE, fromPage.toLocator()+ " ==> " + toPage.toLocator());
         toPage.setAuthor( context.getCurrentUser().getName() );
-        engine.getManager( PageManager.class ).putPageText( toPage, engine.getManager( PageManager.class ).getPureText( toPage ) );
+        engine.getManager( PageManager.class ).putPageText( toPage, 
+                engine.getManager( PageManager.class ).getPureText( toPage ) );
 
         //  Update the references
         engine.getManager( ReferenceManager.class ).pageRemoved( fromPage );
@@ -413,7 +416,8 @@ public class DefaultPageRenamer implements PageRenamer {
         
         final Collection< Attachment > attachmentsNewName = engine.getManager( AttachmentManager.class ).listAttachments( toPage );
         for( final Attachment att:attachmentsNewName ) {
-            final Page toAttPage = engine.getManager( PageManager.class ).getPage( att.getName() );
+            final Page toAttPage = engine.getManager( PageManager.class ).getPage( 
+                    new WLR(att.getName()).setSpace(renameTo.getSpace()) );
             // add reference to attachment under new page name
             engine.getManager( ReferenceManager.class ).updateReferences( toAttPage );
             engine.getManager( SearchManager.class ).reindexPage( att );
