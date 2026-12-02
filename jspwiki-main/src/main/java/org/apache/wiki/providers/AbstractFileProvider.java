@@ -53,6 +53,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.TreeSet;
 import org.apache.commons.lang3.SystemUtils;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -252,9 +253,15 @@ public abstract class AbstractFileProvider implements PageProvider {
      *
      *  {@inheritDoc}
      */
+    @Deprecated
     @Override
     public String getPageText( final String page, final int version ) throws ProviderException {
-        return getPageText( page );
+        return getPageText( new WLR(page, version) );
+    }
+    
+    @Override
+    public String getPageText( WLR locator ) throws ProviderException {
+        return getPageText( locator.getPageName() );
     }
 
     /**
@@ -411,13 +418,18 @@ public abstract class AbstractFileProvider implements PageProvider {
      */
     @Override
     public Page getPageInfo( final String page, final int version ) throws ProviderException {
-        final File file = findPage( page );
+        return getPageInfo(new WLR(page, version));
+    }
+    @Override
+    public Page getPageInfo( final WLR locator ) throws ProviderException {
+        final File file = findPage( locator.getPageName() );
         if( !file.exists() ) {
             return null;
         }
 
-        final Page p = Wiki.contents().page( m_engine, page );
+        final Page p = Wiki.contents().page( m_engine, locator.getPageName() );
         p.setLastModified( new Date( file.lastModified() ) );
+        p.setVersion(p.getVersion());
 
         return p;
     }
@@ -431,6 +443,14 @@ public abstract class AbstractFileProvider implements PageProvider {
     public List< Page > getVersionHistory( final String page ) throws ProviderException {
         final ArrayList< Page > list = new ArrayList<>();
         list.add( getPageInfo( page, PageProvider.LATEST_VERSION ) );
+
+        return list;
+    }
+    
+    @Override
+    public List< Page > getVersionHistory( final WLR page ) throws ProviderException {
+        final ArrayList< Page > list = new ArrayList<>();
+        list.add( getPageInfo( page.getPageName(), page.getVersion() ) );
 
         return list;
     }
@@ -454,6 +474,14 @@ public abstract class AbstractFileProvider implements PageProvider {
             f.delete();
         }
     }
+    
+     @Override
+    public void deleteVersion( final WLR locator ) throws ProviderException {
+        if( locator.getVersion() == WikiProvider.LATEST_VERSION ) {
+            final File f = findPage( locator.getPageName() );
+            f.delete();
+        }
+    }
 
     /**
      *  {@inheritDoc}
@@ -461,6 +489,12 @@ public abstract class AbstractFileProvider implements PageProvider {
     @Override
     public void deletePage( final String pageName ) throws ProviderException {
         final File f = findPage( pageName );
+        f.delete();
+    }
+    
+    @Override
+    public void deletePage( final WLR pageName ) throws ProviderException {
+        final File f = findPage( pageName.getPageName() );
         f.delete();
     }
 
@@ -565,6 +599,16 @@ public abstract class AbstractFileProvider implements PageProvider {
         public boolean accept( final File dir, final String name ) {
             return name.endsWith( FILE_EXT );
         }
+    }
+    
+    @Override
+    public boolean pageExists(WLR locator) {
+        return pageExists(locator.getPageName(), locator.getVersion());
+    }
+
+    @Override
+    public void movePage(WLR from, WLR to) throws ProviderException {
+        movePage(from.getPageName(), to.getPageName());
     }
 
 }

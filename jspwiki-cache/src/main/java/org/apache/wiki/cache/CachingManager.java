@@ -87,6 +87,7 @@ public interface CachingManager {
     /**
      * Returns the list of keys from elements present in a cache.
      *
+     * @param <T>
      * @param cacheName The cache to be queried.
      * @return list of keys from elements present in a cache.
      */
@@ -96,6 +97,8 @@ public interface CachingManager {
      * Returns an item from a cache. If it is not found on the cache, try to retrieve from the provided supplier. If
      * found there, put the value in the cache, and return it. Otherwise, return {@code null}.
      *
+     * @param <T>
+     * @param <E>
      * @param cacheName The cache in which the item lives.
      * @param key item's identifier.
      * @param supplier if the element is not cached, try to retrieve from the cached system.

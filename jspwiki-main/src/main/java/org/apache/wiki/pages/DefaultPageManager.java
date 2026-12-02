@@ -74,6 +74,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -188,17 +189,7 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public String getPureText( final String page, final int version ) {
-        String result = null;
-        try {
-            result = getPageText( page, version );
-        } catch( final ProviderException e ) {
-            LOG.error( "ProviderException getPureText for page " + page + " [version " + version + "]", e );
-        } finally {
-            if( result == null ) {
-                result = "";
-            }
-        }
-        return result;
+        return getPureText(new WLR(page, version));
     }
 
     /**
@@ -207,8 +198,8 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public String getText( final String page, final int version ) {
-        final String result = getPureText( page, version );
-        return TextUtil.replaceEntities( result );
+        return getText(new WLR(page, version));
+       
     }
 
     @Override
@@ -363,17 +354,8 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public Page getPage( final String pagereq, final int version ) {
-        try {
-            Page p = getPageInfo( pagereq, version );
-            if( p == null ) {
-                p = m_engine.getManager( AttachmentManager.class ).getAttachmentInfo( null, pagereq );
-            }
-
-            return p;
-        } catch( final ProviderException e ) {
-            LOG.error( "Unable to fetch page info for " + pagereq + " [version " + version + "]", e );
-            return null;
-        }
+        return getPage(new WLR(pagereq, version));
+       
     }
 
     /**
@@ -382,26 +364,7 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public Page getPageInfo( final String pageName, final int version) throws ProviderException {
-        if( pageName == null || pageName.isEmpty() ) {
-            throw new ProviderException( "Illegal page name '" + pageName + "'" );
-        }
-
-        Page page;
-
-        try {
-            page = m_provider.getPageInfo( pageName, version );
-        } catch( final RepositoryModifiedException e ) {
-            //  This only occurs with the latest version.
-            LOG.info( "Repository has been modified externally while fetching info for " + pageName );
-            page = m_provider.getPageInfo( pageName, version );
-            if( page != null ) {
-                m_engine.getManager( ReferenceManager.class ).updateReferences( page );
-            } else {
-                m_engine.getManager( ReferenceManager.class ).pageRemoved( Wiki.contents().page( m_engine, pageName ) );
-            }
-        }
-
-        return page;
+        return getPageInfo(new WLR(pageName, version));
     }
 
     /**
@@ -410,21 +373,8 @@ public class DefaultPageManager implements PageManager {
      */
     @Override @SuppressWarnings( "unchecked" )
     public < T extends Page > List< T > getVersionHistory( final String pageName ) {
-        List< T > c = null;
-
-        try {
-            if( pageExists( pageName ) ) {
-                c = ( List< T > )m_provider.getVersionHistory( pageName );
-            }
-
-            if( c == null ) {
-                c = ( List< T > )m_engine.getManager( AttachmentManager.class ).getVersionHistory( pageName );
-            }
-        } catch( final ProviderException e ) {
-            LOG.error( "ProviderException requesting version history for " + pageName, e );
-        }
-
-        return c;
+        return getVersionHistory(new WLR(pageName));
+      
     }
 
     /**
@@ -484,11 +434,7 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public boolean pageExists( final String pageName ) throws ProviderException {
-        if (pageName == null || pageName.isEmpty()) {
-            throw new ProviderException("Illegal page name");
-        }
-
-        return m_provider.pageExists(pageName);
+        return pageExists(new WLR(pageName));
     }
 
     /**
@@ -497,15 +443,7 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public boolean pageExists( final String pageName, final int version ) throws ProviderException {
-        if( pageName == null || pageName.isEmpty() ) {
-            throw new ProviderException( "Illegal page name" );
-        }
-
-        if( version == WikiProvider.LATEST_VERSION ) {
-            return pageExists( pageName );
-        }
-
-        return m_provider.pageExists( pageName, version );
+        return m_provider.pageExists( new WLR(pageName, version) );
     }
 
     /**
@@ -569,7 +507,7 @@ public class DefaultPageManager implements PageManager {
         if( page instanceof Attachment ) {
             m_engine.getManager( AttachmentManager.class ).deleteVersion( ( Attachment )page );
         } else {
-            m_provider.deleteVersion( page.getName(), page.getVersion() );
+            m_provider.deleteVersion( page.toLocator() );
             // FIXME: If this was the latest, reindex Lucene, update RefMgr
         }
     }
@@ -580,12 +518,121 @@ public class DefaultPageManager implements PageManager {
      */
     @Override
     public void deletePage( final String pageName ) throws ProviderException {
-        final Page p = getPage( pageName );
+        deletePage(new WLR(pageName));
+        
+    }
+
+    /**
+     * {@inheritDoc}
+     * @see org.apache.wiki.pages.PageManager#deletePage(org.apache.wiki.api.core.Page)
+     */
+    @Override
+    public void deletePage( final Page page ) throws ProviderException {
+        fireEvent( WikiPageEvent.PAGE_DELETE_REQUEST, page.getName() );
+        m_provider.deletePage( page.toLocator());
+        fireEvent( WikiPageEvent.PAGE_DELETED, page.getName() );
+    }
+
+    @Override
+    public String getPureText(WLR locator) {
+        String result = null;
+        try {
+            result = getPageText( locator );
+        } catch( final ProviderException e ) {
+            LOG.error( "ProviderException getPureText for page " + locator, e );
+        } finally {
+            if( result == null ) {
+                result = "";
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public String getText(WLR locator) {
+         final String result = getPureText( locator );
+        return TextUtil.replaceEntities( result );
+    }
+
+    @Override
+    public Page getPage(WLR locator) {
+         try {
+            Page p = getPageInfo( locator );
+            if( p == null ) {
+                p = m_engine.getManager( AttachmentManager.class ).getAttachmentInfo( locator.getPageName(), locator.getVersion() );
+            }
+
+            return p;
+        } catch( final ProviderException e ) {
+            LOG.error( "Unable to fetch page info for " + locator, e );
+            return null;
+        }
+    }
+
+    @Override
+    public Page getPageInfo(WLR locator) throws ProviderException {
+        if( locator==null || locator.getPageName() == null || locator.getPageName().isEmpty() ) {
+            throw new ProviderException( "Illegal page name '" + locator + "'" );
+        }
+
+        Page page;
+
+        try {
+            page = m_provider.getPageInfo( locator );
+        } catch( final RepositoryModifiedException e ) {
+            //  This only occurs with the latest version.
+            LOG.info( "Repository has been modified externally while fetching info for " + locator );
+            page = m_provider.getPageInfo( locator );
+            if( page != null ) {
+                m_engine.getManager( ReferenceManager.class ).updateReferences( page );
+            } else {
+                m_engine.getManager( ReferenceManager.class ).pageRemoved( Wiki.contents().page( m_engine, locator.getPageName() ) );
+            }
+        }
+
+        return page;    }
+
+    @Override
+    public <T extends Page> List<T> getVersionHistory(WLR locator) {
+        List< T > c = null;
+
+        try {
+            if( pageExists( locator ) ) {
+                c = ( List< T > )m_provider.getVersionHistory( locator );
+            }
+
+            if( c == null ) {
+                c = ( List< T > )m_engine.getManager( AttachmentManager.class ).getVersionHistory( locator.getPageName() );
+            }
+        } catch( final ProviderException e ) {
+            LOG.error( "ProviderException requesting version history for " + locator, e );
+        }
+
+        return c;
+    }
+
+    @Override
+    public boolean pageExists(WLR locator) throws ProviderException {
+        if (locator == null || locator.getPageName() == null || locator.getPageName().isEmpty()) {
+            throw new ProviderException("Illegal page name");
+        }
+
+        return m_provider.pageExists(locator);
+    }
+
+    @Override
+    public boolean wikiPageExists(WLR locator) throws ProviderException {
+        return m_provider.pageExists(locator);
+    }
+
+    @Override
+    public void deletePage(WLR locator) throws ProviderException {
+        final Page p = getPage( locator );
         if( p != null ) {
             if( p instanceof Attachment ) {
                 m_engine.getManager( AttachmentManager.class ).deleteAttachment( ( Attachment )p );
             } else {
-                final Collection< String > refTo = m_engine.getManager( ReferenceManager.class ).findRefersTo( pageName );
+                final Collection< String > refTo = m_engine.getManager( ReferenceManager.class ).findRefersTo( locator );
                 // May return null, if the page does not exist or has not been indexed yet.
 
                 if( m_engine.getManager( AttachmentManager.class ).hasAttachments( p ) ) {
@@ -599,20 +646,33 @@ public class DefaultPageManager implements PageManager {
                     }
                 }
                 deletePage( p );
-                fireEvent( WikiPageEvent.PAGE_DELETED, pageName );
+                fireEvent( WikiPageEvent.PAGE_DELETED, locator );
             }
         }
     }
 
-    /**
-     * {@inheritDoc}
-     * @see org.apache.wiki.pages.PageManager#deletePage(org.apache.wiki.api.core.Page)
-     */
     @Override
-    public void deletePage( final Page page ) throws ProviderException {
-        fireEvent( WikiPageEvent.PAGE_DELETE_REQUEST, page.getName() );
-        m_provider.deletePage( page.getName() );
-        fireEvent( WikiPageEvent.PAGE_DELETED, page.getName() );
+    public String getPageText(WLR locator) throws ProviderException {
+        if (locator == null || locator.getPageName() == null || locator.getPageName().isEmpty()) {
+            throw new ProviderException( "Illegal page name" );
+        }
+        String text;
+
+        try {
+            text = m_provider.getPageText( locator );
+        } catch ( final RepositoryModifiedException e ) {
+            //  This only occurs with the latest version.
+            LOG.info( "Repository has been modified externally while fetching page " + locator );
+
+            //  Empty the references and yay, it shall be recalculated
+            final Page p = m_provider.getPageInfo( locator );
+
+            m_engine.getManager( ReferenceManager.class ).updateReferences( p );
+            fireEvent( WikiPageEvent.PAGE_REINDEX, p.getName() );
+            text = m_provider.getPageText( locator );
+        }
+
+        return text;
     }
 
     /**
@@ -662,6 +722,12 @@ public class DefaultPageManager implements PageManager {
     protected final void fireEvent( final int type, final String pagename ) {
         if( WikiEventManager.isListening( this ) ) {
             WikiEventManager.fireEvent( this, new WikiPageEvent( m_engine, type, pagename ) );
+        }
+    }
+    
+    protected final void fireEvent( final int type, final WLR pagename ) {
+        if( WikiEventManager.isListening( this ) ) {
+            WikiEventManager.fireEvent( this, new WikiPageEvent( m_engine, type, pagename.toString() ) );
         }
     }
 

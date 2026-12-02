@@ -57,6 +57,7 @@ import java.security.Policy;
 import java.security.ProtectionDomain;
 import java.security.Principal;
 import java.util.Properties;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  * Tests the AuthorizationManager class.
@@ -326,7 +327,7 @@ public class AuthorizationManagerTest {
         att.setAuthor( "FirstPost" );
         m_engine.getManager( AttachmentManager.class ).storeAttachment( att, f );
 
-        final Attachment p = (Attachment) m_engine.getManager( PageManager.class ).getPage( "Test/test1.txt" );
+        final Attachment p = (Attachment) m_engine.getManager( PageManager.class ).getPage( new WLR("Test/test1.txt") );
         final Permission view = PermissionFactory.getPagePermission( p, "view" );
         final Permission edit = PermissionFactory.getPagePermission( p, "edit" );
 

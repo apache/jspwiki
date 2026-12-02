@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -164,6 +165,42 @@ public class WikiPageAdapterProvider implements PageProvider {
     @Override
     public void movePage( final String from, final String to ) throws ProviderException {
         provider.movePage( from, to );
+    }
+
+    @Override
+    public boolean pageExists(WLR locator) {
+        return pageExists(locator.getPageName(), locator.getVersion());
+    }
+
+    @Override
+    public Page getPageInfo(WLR locator) throws ProviderException {
+        return getPageInfo(locator.getPageName(), locator.getVersion());
+    }
+
+    @Override
+    public List<Page> getVersionHistory(WLR locator) throws ProviderException {
+        return getVersionHistory(locator.getPageName());
+    }
+
+    @Override
+    public String getPageText(WLR locator) throws ProviderException {
+        return getPageText(locator.getPageName(), locator.getVersion());
+    }
+
+    @Override
+    public void deleteVersion(WLR locator) throws ProviderException {
+        deleteVersion(locator.getPageName(), locator.getVersion());
+    }
+
+    @Override
+    public void deletePage(WLR locator) throws ProviderException {
+
+        deletePage(locator.getPageName());
+    }
+
+    @Override
+    public void movePage(WLR from, WLR to) throws ProviderException {
+        movePage(from.getPageName(), to.getPageName());
     }
 
 }
