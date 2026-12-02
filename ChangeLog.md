@@ -16,12 +16,16 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
-
 **2026-12-01  Alex O'Ree (alexoree AT apache DOT org)**
 
 * _3.0.2-git-4_
 * [JSPWIKI-1396](https://issues.apache.org/jira/browse/JSPWIKI-1396) Safeguards to getting jspwiki to boot in specific environments.
 * [JSPWIKI-1398](https://issues.apache.org/jira/browse/JSPWIKI-1398) See JIRA for details.
+
+**2026-11-21  Arturo Bernal (abernal AT apache DOT org)**
+* _3.0.2-git-5_
+
+* Fix for [JSPWIKI-1210](https://issues.apache.org/jira/browse/JSPWIKI-1210) Access rules can combine roles, groups and users with AND, OR, NOT and parentheses, as in `[{ALLOW edit Editors AND (Reviewers OR NOT Banned)}]`. An advanced rule grants its permission together with the other rules of the page, the operators are written in upper case, and a name with an operator word inside it, such as ANDY, is still a name. Based on the work of Alex O'Ree
 
 **2026-11-29  Alex O'Ree (alexoree AT apache DOT org)**
 
@@ -35,6 +39,7 @@ under the License.
 * [JSPWIKI-1389](https://issues.apache.org/jira/browse/JSPWIKI-1389) fix for portable build and the never ending classpath issues 
 * [JSPWIKI-1392](https://issues.apache.org/jira/browse/JSPWIKI-1392) see jira for details
 
+>>>>>>> upstream/master
 
 **2026-11-19  Arturo Bernal (abernal AT apache DOT org)**
 * _3.0.2-git-1_
