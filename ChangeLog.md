@@ -16,17 +16,29 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
-
 **2026-12-01  Alex O'Ree (alexoree AT apache DOT org)**
 
 * _3.0.2-git-4_
 * [JSPWIKI-1396](https://issues.apache.org/jira/browse/JSPWIKI-1396) Safeguards to getting jspwiki to boot in specific environments.
 * [JSPWIKI-1398](https://issues.apache.org/jira/browse/JSPWIKI-1398) See JIRA for details.
 
+**2026-11-29  Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.2-git-5_
+
+* Fix for [JSPWIKI-94](https://issues.apache.org/jira/browse/JSPWIKI-94): per Alex's testing notes on the PR, `ClassUtil.findClass(String, String)` now consults the calling thread's context classloader before the classloader that loaded jspwiki-util, so an authorizer class whose jar is visible only to a webapp's own classloader (as in the portable build) can still be found; jspwiki-oidc now copies its pac4j runtime dependencies at build time, and jspwiki-bom and jspwiki-portable's build.xml carry and copy the module and those dependencies into both portable webapps the same way the other portable plugins do
+
+**2026-11-27  Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.2-git-5_
+
+* Fix for [JSPWIKI-94](https://issues.apache.org/jira/browse/JSPWIKI-94): the OpenID Connect logout redirect sent to the identity provider lost the web application's context path, sending the user back to the server root instead of the wiki; the module's README now also notes that a page ACL can only use a Keycloak role declared in `jspwiki.oidc.roles`
+
 **2026-11-29  Alex O'Ree (alexoree AT apache DOT org)**
 
 * _3.0.2-git-3_
 * [JSPWIKI-1394](https://issues.apache.org/jira/browse/JSPWIKI-1394)  fix for several issues flagged by sonarqube. Affects RSSGenerator (NPE fix), CookieTag (set the secure flag when needed), ShortURLConstructor (logging issue), fckconfig.js (disables a reference to a nonexistent website) and the wysiwyg editor's DOM parser.
+>>>>>>> upstream/master
 
 **2026-11-27  Alex O'Ree (alexoree AT apache DOT org)**
 
@@ -35,6 +47,11 @@ under the License.
 * [JSPWIKI-1389](https://issues.apache.org/jira/browse/JSPWIKI-1389) fix for portable build and the never ending classpath issues 
 * [JSPWIKI-1392](https://issues.apache.org/jira/browse/JSPWIKI-1392) see jira for details
 
+**2026-11-20  Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.2-git-2_
+
+* Fix for [JSPWIKI-94](https://issues.apache.org/jira/browse/JSPWIKI-94): the new module jspwiki-oidc logs users in with OpenID Connect, with the pac4j filters, and presents them to the wiki as users authenticated by the container, including their roles and the logout. It is not included in the war unless it is built with the profile oidc, and its filters are disabled in web.xml
 
 **2026-11-19  Arturo Bernal (abernal AT apache DOT org)**
 * _3.0.2-git-1_

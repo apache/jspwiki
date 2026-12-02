@@ -68,6 +68,34 @@ public class ClassUtilTest
         Assertions.assertThrows( ClassNotFoundException.class, () ->  ClassUtil.findClass( "org.apache.wiki", "MubbleBubble" ) );
     }
 
+    /**
+     *  findClass must consult the calling thread's context classloader, not only the classloader that loaded ClassUtil itself,
+     *  so that a module whose jar is visible only to the context classloader (e.g. a per-webapp WEB-INF/lib in a multi-webapp
+     *  build where ClassUtil is loaded from a shared parent classloader) can still be found.
+     */
+    @Test
+    public void testFindClassPrefersContextClassLoader() throws Exception {
+        final ClassLoader original = Thread.currentThread().getContextClassLoader();
+        final boolean[] consulted = { false };
+        final ClassLoader tracking = new ClassLoader( original ) {
+            @Override
+            public Class< ? > loadClass( final String name ) throws ClassNotFoundException {
+                if( "java.util.ArrayList".equals( name ) ) {
+                    consulted[ 0 ] = true;
+                }
+                return super.loadClass( name );
+            }
+        };
+        Thread.currentThread().setContextClassLoader( tracking );
+        try {
+            final Class< List< ? > > found = ClassUtil.findClass( "java.util", "ArrayList" );
+            Assertions.assertEquals( "java.util.ArrayList", found.getName() );
+            Assertions.assertTrue( consulted[ 0 ], "findClass must consult the thread's context classloader" );
+        } finally {
+            Thread.currentThread().setContextClassLoader( original );
+        }
+    }
+
     @Test
     public void testAssignable() {
         Assertions.assertTrue( ClassUtil.assignable( "java.util.ArrayList", "java.util.List" ) );
