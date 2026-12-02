@@ -16,6 +16,13 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+
+**2026-12-01  Alex O'Ree (alexoree AT apache DOT org)**
+
+* _3.0.2-git-4_
+* [JSPWIKI-1396](https://issues.apache.org/jira/browse/JSPWIKI-1396) Safeguards to getting jspwiki to boot in specific environments.
+* [JSPWIKI-1398](https://issues.apache.org/jira/browse/JSPWIKI-1398) See JIRA for details.
+
 **2026-11-29  Alex O'Ree (alexoree AT apache DOT org)**
 
 * _3.0.2-git-3_
