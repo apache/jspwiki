@@ -27,6 +27,17 @@ public class WLR {
      */
     public static final String GLOAL_SPACE = "global";
 
+    public static WLR fromCacheName(String referredPageName) {
+        WLR r = new WLR();
+        if (referredPageName.indexOf(":") > 0) {
+            r.setSpace(referredPageName.substring(0, referredPageName.indexOf(":")));
+            r.setPageName(referredPageName.substring(referredPageName.indexOf(":") + 1));
+        } else {
+            r.setPageName(referredPageName);
+        }
+        return r;
+    }
+
     @Override
     public String toString() {
         return "WLR{" + "pageName=" + pageName + ", version=" + version + ", space=" + space + '}';

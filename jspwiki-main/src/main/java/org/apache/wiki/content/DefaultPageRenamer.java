@@ -383,17 +383,20 @@ public class DefaultPageRenamer implements PageRenamer {
         final List< Attachment > attachmentsOldName = engine.getManager( AttachmentManager.class ).listAttachments( fromPage );
         for( final Attachment att: attachmentsOldName ) {
             final Page fromAttPage = engine.getManager( PageManager.class ).getPage( 
-                    new WLR(att.getName()).setSpace(renameTo.getSpace()) );
+                    new WLR(att.getName()).setSpace(fromPage.getSpace()) );
             engine.getManager( ReferenceManager.class ).pageRemoved( fromAttPage );
         }
 
-        engine.getManager( PageManager.class ).getProvider().movePage( renameFrom, new WLR(renameToClean) );
+        engine.getManager( PageManager.class ).getProvider().movePage( renameFrom, 
+                new WLR(renameToClean).setSpace(renameTo.getSpace()) );
         if( engine.getManager( AttachmentManager.class ).attachmentsEnabled() ) {
-            engine.getManager( AttachmentManager.class ).getCurrentProvider().moveAttachmentsForPage( renameFrom.getPageName(), renameToClean );
+            engine.getManager( AttachmentManager.class ).getCurrentProvider().moveAttachmentsForPage( 
+                    renameFrom.getPageName(), renameToClean );
         }
         
         //  Add a comment to the page notifying what changed.  This adds a new revision to the repo with no actual change.
-        toPage = engine.getManager( PageManager.class ).getPage( new WLR(renameToClean).setSpace(renameTo.getSpace()) );
+        toPage = engine.getManager( PageManager.class ).getPage( 
+                new WLR(renameToClean).setSpace(renameTo.getSpace()) );
         if( toPage == null ) {
             throw new ProviderException( "Rename seems to have failed for some strange reason - please check logs!" );
         }
@@ -423,7 +426,7 @@ public class DefaultPageRenamer implements PageRenamer {
             engine.getManager( SearchManager.class ).reindexPage( att );
         }
 
-        firePageRenameEvent( renameFrom, new WLR(renameToClean), context );
+        firePageRenameEvent( renameFrom, new WLR(renameToClean).setSpace(renameTo.getSpace()), context );
 
         //  Done, return the new name.
         return renameToClean;
@@ -433,7 +436,7 @@ public class DefaultPageRenamer implements PageRenamer {
     public void firePageRenameEvent(WLR oldName, WLR newName, Context context) {
         if( WikiEventManager.isListening(this) ) {
             WikiEventManager.fireEvent(this, EventUtil.applyFrom(
-                    new WikiPageRenameEvent(this, oldName.toCacheName(), newName.toString() ), context) );
+                    new WikiPageRenameEvent(this, oldName.toCacheName(), newName.toCacheName()), context) );
         }
     }
 

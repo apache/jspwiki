@@ -97,7 +97,8 @@ public class PageSorter implements Comparator< String > {
                 final Class< Comparator< String > > cl = ClassUtil.findClass( "org.apache.wiki.util.comparators", className );
                 m_comparator = ClassUtil.buildInstance( cl );
             } catch( final Exception e ) {
-                LOG.error( "Falling back to default \"natural\" comparator", e );
+                LOG.error( "Falling back to default \"natural\" comparator " + e.getMessage() );
+                LOG.debug( "Falling back to default \"natural\" comparator " + e.getMessage() , e);
             }
         }
     }

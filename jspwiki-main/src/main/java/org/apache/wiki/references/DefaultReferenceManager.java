@@ -176,7 +176,8 @@ public class DefaultReferenceManager extends BasePageFilter implements Reference
      *  Does a full reference update.  Does not sync; assumes that you do it afterwards.
      */
     private void updatePageReferences( final Page page ) throws ProviderException {
-        final String content = m_engine.getManager( PageManager.class ).getPageText( page.getName(), PageProvider.LATEST_VERSION );
+        final String content = m_engine.getManager( PageManager.class ).getPageText( 
+                page.toLocator().setVersion(PageProvider.LATEST_VERSION) );
         final Collection< String > links = scanWikiLinks( page, content );
         final TreeSet< String > res = new TreeSet<>( links );
         final List< Attachment > attachments = m_engine.getManager( AttachmentManager.class ).listAttachments( page );
@@ -521,26 +522,35 @@ public class DefaultReferenceManager extends BasePageFilter implements Reference
      */
     @Override
     public void pageRemoved( final Page page ) {
-        if (page!=null)
-            pageRemoved( page.getName() );
+        if (page!=null) {
+            try {
+                pageRemoved( page.toLocator());
+            } catch (ProviderException ex) {
+                LOG.error("pageRemofved reference update failed", ex);
+            }
+        }
     }
+    
+   
 
-    private void pageRemoved( final String pageName ) {
+    private void pageRemoved( final WLR locator ) throws ProviderException {
+        LOG.warn("pageRemoved called for locator={}, pageName={}", locator, locator.getPageName());
+        final String pageName = locator.getPageName();
         final Collection< String > refTo = m_refersTo.get( pageName );
         if( refTo != null ) {
             for( final String referredPageName : refTo ) {
                 final Set< String > refBy = m_referredBy.get( referredPageName );
                 if( refBy == null ) {
-                    throw new InternalWikiException( "Refmgr out of sync: page " + pageName +
+                    throw new InternalWikiException( "Refmgr out of sync: page " + locator +
                                                      " refers to " + referredPageName + ", which has null referrers." );
                 }
 
                 refBy.remove( pageName );
-                m_referredBy.remove( referredPageName );
 
-                // We won't put it back again if it becomes empty and does not exist.  It will be added
-                // later on anyway, if it becomes referenced again.
-                if( !( refBy.isEmpty() && !m_engine.getManager( PageManager.class ).wikiPageExists( referredPageName ) ) ) {
+                // Only keep the referredPageName entry if it still has referrers or the page still exists.
+                if( refBy.isEmpty() && !m_engine.getManager( PageManager.class ).pageExists( referredPageName ) ) {
+                    m_referredBy.remove( referredPageName );
+                } else {
                     m_referredBy.put( referredPageName, refBy );
                 }
             }
@@ -554,13 +564,13 @@ public class DefaultReferenceManager extends BasePageFilter implements Reference
             m_referredBy.remove( pageName );
         }
 
-        //  Remove any traces from the disk, too
+        // Remove any traces from the disk, too
         serializeToDisk();
 
         final String hashName = getHashFileName( pageName );
         if( hashName != null ) {
-        	File f = new File( m_engine.getWorkDir(), SERIALIZATION_DIR );
-            f = new File( f, getHashFileName( pageName ) );
+            File f = new File( m_engine.getWorkDir(), SERIALIZATION_DIR );
+            f = new File( f, hashName );
             if( f.exists() ) {
                 f.delete();
             }
@@ -943,7 +953,11 @@ public class DefaultReferenceManager extends BasePageFilter implements Reference
         if( event instanceof WikiPageEvent && event.getType() == WikiPageEvent.PAGE_DELETED ) {
             final String pageName = ( ( WikiPageEvent ) event ).getPageName();
             if( pageName != null ) {
-                pageRemoved( pageName );
+                try {
+                    pageRemoved( new WLR(pageName) );
+                } catch (ProviderException ex) {
+                    LOG.error("reference management action performed failed " + ex.getMessage(), ex);
+                }
             }
         }
     }

@@ -36,5 +36,9 @@ public class ProviderException extends WikiException {
     public ProviderException( final String msg ) {
         super( msg );
     }
+    
+    public ProviderException( final String msg, Exception cause ) {
+        super( msg, cause );
+    }
 
 }

@@ -30,6 +30,12 @@
     <name>Apache JSPWiki Main Jar</name>
 
     <dependencies>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
+            <scope>test</scope>
+            <version>2.0.20</version>
+        </dependency>
 
         <dependency>
             <groupId>commons-codec</groupId>

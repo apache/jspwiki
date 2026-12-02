@@ -645,7 +645,8 @@ public class DefaultPageManager implements PageManager {
                         m_engine.getManager( AttachmentManager.class ).deleteAttachment( attachment );
                     }
                 }
-                deletePage( p );
+                m_provider.deletePage(locator);
+                //deletePage( p );
                 fireEvent( WikiPageEvent.PAGE_DELETED, locator );
             }
         }
@@ -727,7 +728,7 @@ public class DefaultPageManager implements PageManager {
     
     protected final void fireEvent( final int type, final WLR pagename ) {
         if( WikiEventManager.isListening( this ) ) {
-            WikiEventManager.fireEvent( this, new WikiPageEvent( m_engine, type, pagename.toString() ) );
+            WikiEventManager.fireEvent( this, new WikiPageEvent( m_engine, type, pagename.getPageName() ) );
         }
     }
 

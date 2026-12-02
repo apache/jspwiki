@@ -120,7 +120,9 @@ public class CachingProvider implements PageProvider {
             return null;
         }
         return cachingManager.get( CachingManager.CACHE_PAGES, name.toCacheName(), () -> 
-                provider.getPageInfo( new WLR(name.getPageName(), PageProvider.LATEST_VERSION) ) );
+                provider.getPageInfo( 
+                        new WLR(name.getPageName(), PageProvider.LATEST_VERSION).setSpace(name.getSpace())
+                ) );
     }
 
 
@@ -196,6 +198,7 @@ public class CachingProvider implements PageProvider {
         } );
     }
 
+    @Deprecated
     private String getTextFromCache( final String pageName ) throws ProviderException {
         if( pageName == null ) {
             return null;
@@ -415,7 +418,7 @@ public class CachingProvider implements PageProvider {
 
         final String result;
         if( locator.getVersion() == PageProvider.LATEST_VERSION ) {
-            result = getTextFromCache( locator.getPageName() );
+            result = getTextFromCache( locator );
         } else {
             final Page p = getPageInfoFromCache( locator );
 

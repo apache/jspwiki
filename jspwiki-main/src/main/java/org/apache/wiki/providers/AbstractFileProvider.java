@@ -208,6 +208,7 @@ public abstract class AbstractFileProvider implements PageProvider {
      *  @param page The name of the page.
      *  @return A File to the page.  May be null.
      */
+    @Deprecated
     protected File findPage( final String page ) {
         return new File( m_pageDirectory, mangleName( page ) + FILE_EXT );
     }
@@ -417,6 +418,7 @@ public abstract class AbstractFileProvider implements PageProvider {
         final Page p = Wiki.contents().page( m_engine, locator );
         p.setLastModified( new Date( file.lastModified() ) );
         p.setVersion(p.getVersion());
+        p.setSpace(locator.getSpace());
 
         return p;
     }

@@ -68,8 +68,9 @@ public class ReferenceManagerTest  {
         Collection< String > c = mgr.findReferrers("Foobar2");
         Assertions.assertNotNull( c, "referrers expected" );
         Assertions.assertTrue( c.size() == 1 && c.contains("Foobar") );
-
+        System.out.println( "BEFORE DELETE:\n" + dumpReferenceManager( mgr ) );
         engine.getManager( PageManager.class ).deletePage( "Foobar" );
+        System.out.println( "AFTER DELETE:\n" + dumpReferenceManager( mgr ) );
         c = mgr.findReferrers("Foobar2");
         Assertions.assertNull( c );
 

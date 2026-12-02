@@ -122,6 +122,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
      *  Returns the directory where the old versions of the pages
      *  are being kept.
      */
+    @Deprecated
     private File findOldPageDir( final String page ) {
         if( page == null ) {
             throw new InternalWikiException( "Page may NOT be null in the provider!" );
@@ -132,15 +133,15 @@ public class VersioningFileProvider extends AbstractFileProvider {
     
     
     
-    protected File findOldPageDir(final WLR locator) throws ProviderException {
+    protected File findOldPageDir(final WLR locator) {
         if (locator == null || locator.getPageName() == null) {
-            throw new ProviderException("Page may NOT be null in the provider!");
+            throw new InternalWikiException("Page may NOT be null in the provider!");
         }
-        return new File(getSpaceDirectory(locator.getSpace()), mangleName(locator.getPageName()) + FILE_EXT);
+        final File oldPages = new File(getSpaceDirectory(locator.getSpace()), PAGEDIR);
+        return new File(oldPages, mangleName(locator.getPageName()));
     }
 
-  
-    private int findLatestVersion( final String page ) {
+    private int findLatestVersion( final WLR page ) {
         int version = -1;
 
         try {
@@ -171,10 +172,81 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
         return version;
     }
+    
+    @Deprecated
+    private int findLatestVersion( final String page ) {
+        int version = -1;
+
+        try {
+            final Properties props = getPageProperties( page );
+
+            for( final Object o : props.keySet() ) {
+                final String key = ( String )o;
+                if( key.endsWith( ".author" ) ) {
+                    final int cutpoint = key.indexOf( '.' );
+                    if( cutpoint > 0 ) {
+                        final String pageNum = key.substring( 0, cutpoint );
+
+                        try {
+                            final int res = Integer.parseInt( pageNum );
+
+                            if( res > version ) {
+                                version = res;
+                            }
+                        } catch( final NumberFormatException e ) {
+                            LOG.debug(e.getMessage(), e);
+                        } // It's okay to skip these.
+                    }
+                }
+            }
+        } catch( final IOException e ) {
+            LOG.error( "Unable to figure out latest version - dying...", e );
+        }
+        return version;
+    }
+    /**
+     *  Reads page properties from the file system.
+     */
+    private Properties getPageProperties( final WLR page ) throws IOException {
+        //FIXME page.getSpace()) +
+        File     findOldPageDir = findOldPageDir(page);
+        final File propertyFile = new File( findOldPageDir, PROPERTYFILE );
+        if( propertyFile.exists() ) {
+            final long lastModified = propertyFile.lastModified();
+
+            //
+            //   The profiler showed that when calling the history of a page the propertyfile
+            //   was read just as much times as there were versions of that file. The loading
+            //   of a propertyfile is a cpu-intensive job. So now hold on to the last propertyfile
+            //   read because the next method will with a high probability ask for the same propertyfile.
+            //   The time it took to show a historypage with 267 versions dropped with 300%.
+            //
+
+            CachedProperties cp = m_cachedProperties;
+
+            if( cp != null && cp.m_page.equals( page.toCacheName() ) && cp.m_lastModified == lastModified ) {
+                return cp.m_props;
+            }
+
+            try( final InputStream in = new BufferedInputStream( Files.newInputStream( propertyFile.toPath() ) ) ) {
+                final Properties props = new Properties();
+                props.load( in );
+                cp = new CachedProperties( page.toCacheName(), props, lastModified );
+                m_cachedProperties = cp; // Atomic
+
+                return props;
+            }
+        }
+
+        return new Properties(); // Returns an empty object
+    }
+
+       
 
     /**
      *  Reads page properties from the file system.
      */
+    @Deprecated
     private Properties getPageProperties( final String page ) throws IOException {
         final File propertyFile = new File( findOldPageDir(page), PROPERTYFILE );
         if( propertyFile.exists() ) {
@@ -207,11 +279,12 @@ public class VersioningFileProvider extends AbstractFileProvider {
         return new Properties(); // Returns an empty object
     }
 
+
     /**
      *  Writes the page properties back to the file system.
      *  Note that it WILL overwrite any previous properties.
      */
-    private void putPageProperties( final String page, final Properties properties ) throws IOException {
+    private void putPageProperties( final WLR page, final Properties properties ) throws IOException {
         final File propertyFile = new File( findOldPageDir(page), PROPERTYFILE );
         try( final OutputStream out = Files.newOutputStream( propertyFile.toPath() ) ) {
             properties.store( out, " JSPWiki page properties for "+page+". DO NOT MODIFY!" );
@@ -220,7 +293,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
         // The profiler showed the probability was very high that when  calling for the history of
         // a page the propertyfile would be read as much times as there were versions of that file.
         // It is statistically likely the propertyfile will be examined many times before it is updated.
-        m_cachedProperties = new CachedProperties( page, properties, propertyFile.lastModified() ); // Atomic
+        m_cachedProperties = new CachedProperties( page.toCacheName(), properties, propertyFile.lastModified() ); // Atomic
     }
 
     /**
@@ -228,7 +301,25 @@ public class VersioningFileProvider extends AbstractFileProvider {
      *
      *  @throws NoSuchVersionException if there is no such version.
      */
+    @Deprecated
     private int realVersion( final String page, final int requestedVersion ) throws NoSuchVersionException {
+        //  Quickly check for the most common case.
+        if( requestedVersion == WikiProvider.LATEST_VERSION ) {
+            return -1;
+        }
+
+        final int latest = findLatestVersion(page);
+
+        if( requestedVersion == latest || (requestedVersion == 1 && latest == -1 ) ) {
+            return -1;
+        } else if( requestedVersion <= 0 || requestedVersion > latest ) {
+            throw new NoSuchVersionException( "Requested version " + requestedVersion + ", but latest is " + latest );
+        }
+
+        return requestedVersion;
+    }
+    
+    private int realVersion( final WLR page, final int requestedVersion ) throws NoSuchVersionException {
         //  Quickly check for the most common case.
         if( requestedVersion == WikiProvider.LATEST_VERSION ) {
             return -1;
@@ -298,15 +389,15 @@ public class VersioningFileProvider extends AbstractFileProvider {
     public void putPageText( final Page page, final String text ) throws ProviderException {
         Synchronizer.synchronize(lock, () -> {
             // This is a bit complicated.  We'll first need to copy the old file to be the newest file.
-            final int  latest  = findLatestVersion( page.getName() );
-            final File pageDir = findOldPageDir( page.getName() );
+            final int  latest  = findLatestVersion( page.toLocator() );
+            final File pageDir = findOldPageDir( page.toLocator() );
             if( !pageDir.exists() ) {
                 pageDir.mkdirs();
             }
 
             try {
                 // Copy old data to safety, if one exists.
-                final File oldFile = findPage( page.getName() );
+                final File oldFile = findPage( page.toLocator() );
 
                 // Figure out which version should the old page be? Numbers should always start at 1.
                 // "most recent" = -1 ==> 1
@@ -333,14 +424,15 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
                 //  Finally, write page version data.
                 // FIXME: No rollback available.
-                final Properties props = getPageProperties( page.getName() );
+                final Properties props = getPageProperties( page.toLocator() );
 
                 String authorFirst = null;
                 // if the following file exists, we are NOT migrating from FileSystemProvider
-                final File pagePropFile = new File(getPageDirectory() + File.separator + PAGEDIR + File.separator + mangleName(page.getName()) + File.separator + "page" + FileSystemProvider.PROP_EXT);
+                final File pagePropFile = new File(findOldPageDir(page.toLocator()), PROPERTYFILE);
+                //final File pagePropFile = new File(getSpaceDirectory(page.getSpace()) + getPageDirectory() + File.separator + PAGEDIR + File.separator + mangleName(page.getName()) + File.separator + "page" + FileSystemProvider.PROP_EXT);
                 if( firstUpdate && ! pagePropFile.exists() ) {
                     // we might not yet have a versioned author because the old page was last maintained by FileSystemProvider
-                    final Properties props2 = getHeritagePageProperties( page.getName() );
+                    final Properties props2 = getHeritagePageProperties( page.toLocator() );
 
                     // remember the simulated original author (or something) in the new properties
                     authorFirst = props2.getProperty( "1.author", "unknown" );
@@ -361,10 +453,10 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
                 // Get additional custom properties from page and add to props
                 getCustomProperties( page, props );
-                putPageProperties( page.getName(), props );
+                putPageProperties( page.toLocator(), props );
             } catch( final IOException e ) {
                 LOG.error( "Saving failed", e );
-                throw new ProviderException("Could not save page text: "+e.getMessage());
+                throw new ProviderException("Could not save page text: "+e.getMessage(), e);
             }
         });
 
@@ -408,9 +500,9 @@ public class VersioningFileProvider extends AbstractFileProvider {
     @Override
     public List< Page > getVersionHistory( final WLR page ) throws ProviderException {
          final ArrayList< Page > list = new ArrayList<>();
-        final int latest = findLatestVersion( page.getPageName() );
+        final int latest = findLatestVersion( page );
         for( int i = latest; i > 0; i-- ) {
-            final Page info = getPageInfo( page.getPageName(), i );
+            final Page info = getPageInfo( new WLR(page.getPageName(), i).setSpace(page.getSpace() ));
             if( info != null ) {
                 list.add( info );
             }
@@ -423,13 +515,13 @@ public class VersioningFileProvider extends AbstractFileProvider {
      * Support for migration of simple properties created by the FileSystemProvider when coming under Versioning management.
      * Simulate an initial version.
      */
-    private Properties getHeritagePageProperties( final String page ) throws IOException {
-        final File propertyFile = new File( getPageDirectory(), mangleName( page ) + FileSystemProvider.PROP_EXT );
+    private Properties getHeritagePageProperties( final WLR page ) throws IOException {
+        final File propertyFile = new File( getPageDirectory(), mangleName( page.getPageName() ) + FileSystemProvider.PROP_EXT );
         if ( propertyFile.exists() ) {
             final long lastModified = propertyFile.lastModified();
 
             CachedProperties cp = m_cachedProperties;
-            if ( cp != null && cp.m_page.equals(page) && cp.m_lastModified == lastModified ) {
+            if ( cp != null && cp.m_page.equals(page.getPageName()) && cp.m_lastModified == lastModified ) {
                 return cp.m_props;
             }
 
@@ -445,7 +537,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
                     // The profiler showed the probability was very high that when calling for the history of a page the
                     // propertyfile would be read as much times as there were versions of that file. It is statistically
                     // likely the propertyfile will be examined many times before it is updated.
-                    cp = new CachedProperties( page, props, propertyFile.lastModified() );
+                    cp = new CachedProperties( page.toCacheName(), props, propertyFile.lastModified() );
                     m_cachedProperties = cp; // Atomic
                 }
 
@@ -516,13 +608,13 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
     @Override
     public boolean pageExists(WLR locator) {
-        final int latest = findLatestVersion( locator.getPageName() );
+        final int latest = findLatestVersion( locator );
         // a page without history in OLD/ is version 1, see getPageInfo()
         if( locator.getVersion() == PageProvider.LATEST_VERSION || locator.getVersion() == latest || ( locator.getVersion() == 1 && latest == -1 ) ) {
             return pageExists( locator.getPageName() );
         }
 
-        final File dir = findOldPageDir( locator.getPageName() );
+        final File dir = findOldPageDir( locator);
         if( !dir.exists() || !dir.isDirectory() ) {
             return false;
         }
@@ -532,7 +624,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
     @Override
     public Page getPageInfo(WLR locator) throws ProviderException {
-        final int latest = findLatestVersion( locator.getPageName() );
+        final int latest = findLatestVersion( locator );
         final int realVersion;
 
         Page p = null;
@@ -554,7 +646,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
         } else {
             // The file is not the most recent, so we'll need to find it from the deep trenches of the "OLD" directory structure.
             realVersion = locator.getVersion();
-            final File dir = findOldPageDir( locator.getPageName() );
+            final File dir = findOldPageDir( locator );
             if( !dir.exists() || !dir.isDirectory() ) {
                 return null;
             }
@@ -571,11 +663,11 @@ public class VersioningFileProvider extends AbstractFileProvider {
         //  Get author and other metadata information (Modification date has already been set.)
         if( p != null ) {
             try {
-                final Properties props = getPageProperties( locator.getPageName() );
+                final Properties props = getPageProperties( locator );
                 String author = props.getProperty( realVersion + ".author" );
                 if( author == null ) {
                     // we might not have a versioned author because the old page was last maintained by FileSystemProvider
-                    final Properties props2 = getHeritagePageProperties( locator.getPageName() );
+                    final Properties props2 = getHeritagePageProperties( locator );
                     author = props2.getProperty( Page.AUTHOR );
                 }
                 if( author != null ) {
@@ -603,8 +695,8 @@ public class VersioningFileProvider extends AbstractFileProvider {
         final int finalVersion = locator.getVersion(); // Make it effectively final for use in lambda
 
         Synchronizer.synchronize(lock, () -> {
-            final File dir = findOldPageDir(locator.getPageName());
-            int realVersion = realVersion(locator.getPageName(), finalVersion);
+            final File dir = findOldPageDir(locator);
+            int realVersion = realVersion(locator, finalVersion);
 
             if (realVersion == -1) {
                 // We can let the FileSystemProvider take care of these requests.
@@ -625,16 +717,16 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
     @Override
     public void deleteVersion(WLR locator) throws ProviderException {
-        final File dir = findOldPageDir( locator.getPageName() );
-        int latest = findLatestVersion( locator.getPageName() );
+        final File dir = findOldPageDir( locator );
+        int latest = findLatestVersion( locator );
         if( locator.getVersion() == PageProvider.LATEST_VERSION ||
             locator.getVersion() == latest ||
             (locator.getVersion() == 1 && latest == -1) ) {
             //  Delete the properties
             try {
-                final Properties props = getPageProperties( locator.getPageName() );
+                final Properties props = getPageProperties( locator );
                 props.remove( ((latest > 0) ? latest : 1)+".author" );
-                putPageProperties( locator.getPageName(), props );
+                putPageProperties( locator, props );
             } catch( final IOException e ) {
                 LOG.error("Unable to modify page properties",e);
                 throw new ProviderException("Could not modify page properties: " + e.getMessage());
@@ -644,9 +736,9 @@ public class VersioningFileProvider extends AbstractFileProvider {
             super.deleteVersion( new WLR(locator.getPageName(), PageProvider.LATEST_VERSION ));
 
             //  Copy the old file to the new location
-            latest = findLatestVersion( locator.getPageName() );
+            latest = findLatestVersion( locator );
 
-            final File pageDir = findOldPageDir( locator.getPageName() );
+            final File pageDir = findOldPageDir( locator );
             final File previousFile = new File( pageDir, latest + FILE_EXT );
             final File pageFile = findPage(locator);
             try( final InputStream in = new BufferedInputStream( Files.newInputStream( previousFile.toPath() ) );
@@ -677,7 +769,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
     public void deletePage(WLR locator) throws ProviderException {
         
         super.deletePage( locator );
-        final File dir = findOldPageDir( locator.getPageName() );
+        final File dir = findOldPageDir( locator );
         if( dir.exists() && dir.isDirectory() ) {
             final File[] files = dir.listFiles( new WikiFileFilter() );
             for( final File file : files ) {
