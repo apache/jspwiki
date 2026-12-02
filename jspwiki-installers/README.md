@@ -56,6 +56,20 @@ confirm JSPWiki serves its home page and writes its data files) in Docker contai
   testing: always re-check the Fedora release actually in use is current before
   drawing a conclusion like "Fedora can't run this."
 
+The `Depends`/`Requires` and `%postun` fix above (from review feedback) was validated
+differently per package, both in `debian:12`:
+- the rebuilt `.deb`'s control file and `postrm` were inspected with `dpkg-deb -I/-e`,
+  then `dpkg -i --force-depends` + `dpkg --purge` confirmed: dpkg reports exactly the two
+  expected unmet dependencies (so apt will actually enforce them), the install/purge cycle
+  still creates and removes the group and directories, and the new `postrm` lines run
+  cleanly with no systemd drop-in present to remove.
+- the new `postun.sh` was run directly (not through `rpmbuild`/`rpm`, not available in this
+  environment) against a `groupadd`'d group, fake data dirs, a fake systemd drop-in and a
+  fake Context fragment: called with `$1=1` (upgrade) it left everything in place; called
+  with `$1=0` (final removal) it removed all of it. The `.rpm` itself was not rebuilt or
+  installed end to end this round; that and a real Fedora install/upgrade/removal cycle are
+  still open before this fix can be considered as proven as the rest of this module.
+
 Found and fixed along the way, both confirmed by rebuilding and reinstalling:
 
 Found and fixed along the way, each confirmed by rebuilding and reinstalling:
@@ -80,3 +94,19 @@ Found and fixed along the way, each confirmed by rebuilding and reinstalling:
   parameter (or Java system property) for a custom properties path — fixed by
   setting it as a `<Parameter>` inside the Tomcat `<Context>` fragment itself,
   which does not require unpacking or modifying the WAR.
+- Neither the `.deb`'s `tomcat9 | tomcat10 | tomcat` nor the `.rpm`'s `tomcat`
+  dependency pinned a Java version: Debian's `tomcat10-common` and Fedora's
+  `tomcat` both accept a Java 8 or 11 runtime as satisfying their own `Depends`/
+  `Requires`, which is not enough for this Java-17-compiled WAR. Also, Debian 12
+  dropped `tomcat9`'s server package entirely, and the Tomcat 9 that still exists
+  elsewhere is javax.servlet-based, incompatible regardless of Java version.
+  Fixed by dropping `tomcat9` from the `.deb`'s alternatives and adding an
+  explicit Java 17+ requirement to both packages (`openjdk-17-jre-headless |
+  default-jre-headless` on `.deb`, `java-17-openjdk-headless` on `.rpm`).
+- The `.rpm` had no `%postun`, unlike the `.deb`'s `postrm`, so removing the
+  package left the `jspwiki` group, `/var/lib/jspwiki`, `/var/log/jspwiki` and
+  the systemd drop-in/Context fragment the post-install step drops behind.
+  Fixed with a `postremoveScriptlet` that removes all of these, gated on `$1 -eq
+  0` so an upgrade (where a new version's own post-install step just ran)
+  leaves them alone; the `.deb`'s `postrm` was also missing the systemd drop-in/
+  Context fragment cleanup and now removes those too.

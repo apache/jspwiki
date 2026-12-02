@@ -155,6 +155,9 @@
               <description>${project.description}</description>
               <requires>
                 <require>tomcat</require>
+                <!-- the tomcat package's own Requires accepts Java 8/11/17 alternatively (it does not pin a
+                     minimum), but JSPWiki 3.x itself is compiled for Java 17 -->
+                <require>java-17-openjdk-headless</require>
               </requires>
               <!-- modern rpm auto-generates a "group(jspwiki)" requirement from files owned by that group in
                    %files, and refuses to install unless something provides it; this package creates that group
@@ -215,6 +218,10 @@
                 <scriptFile>${basedir}/src/rpm/scripts/postinst.sh</scriptFile>
                 <fileEncoding>utf-8</fileEncoding>
               </postinstallScriptlet>
+              <postremoveScriptlet>
+                <scriptFile>${basedir}/src/rpm/scripts/postun.sh</scriptFile>
+                <fileEncoding>utf-8</fileEncoding>
+              </postremoveScriptlet>
             </configuration>
           </plugin>
         </plugins>

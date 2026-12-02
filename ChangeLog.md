@@ -20,7 +20,7 @@ under the License.
 
 * _3.0.2-git-4_
 
-* New module [JSPWIKI-1397](https://issues.apache.org/jira/browse/JSPWIKI-1397): `jspwiki-installers` builds a .deb (always) and an .rpm (under the `rpm` profile) that install JSPWiki.war for deployment under a Linux distribution's own Tomcat package, with config and data directories under the Filesystem Hierarchy Standard; tested end to end on Debian 12 + tomcat10 and on Fedora 45 + tomcat (both Jakarta-based Tomcat 10.1), see the module's README for what was found along the way
+* New module [JSPWIKI-1397](https://issues.apache.org/jira/browse/JSPWIKI-1397): `jspwiki-installers` builds a .deb (always) and an .rpm (under the `rpm` profile) that install JSPWiki.war for deployment under a Linux distribution's own Tomcat package, with config and data directories under the Filesystem Hierarchy Standard; tested end to end on Debian 12 + tomcat10 and on Fedora 45 + tomcat (both Jakarta-based Tomcat 10.1), see the module's README for what was found along the way. Addressing review by Alex O'Ree: the `.deb` no longer offers `tomcat9` as an alternative (javax.servlet, incompatible, and no longer a server package on Debian 12 anyway) and both packages now also require a Java 17+ runtime explicitly, since the Tomcat packages' own dependency only guarantees Java 8/11+; added an `.rpm` `%postun` (`.deb` already had one) that removes the `jspwiki` group, data/log directories and the systemd drop-in/Context fragment dropped by `%post`, only on final removal, not on upgrade
 
 **2026-11-29  Alex O'Ree (alexoree AT apache DOT org)**
 
