@@ -17,6 +17,11 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+**2026-12-02  Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.2-git-5_
+* [JSPWIKI-1429](https://issues.apache.org/jira/browse/JSPWIKI-1429) Add Maven Wrapper (mvnw/mvnw.cmd), mirroring the setup already used by httpcomponents-client/httpcomponents-core.
+
 **2026-12-01  Alex O'Ree (alexoree AT apache DOT org)**
 
 * _3.0.2-git-4_
