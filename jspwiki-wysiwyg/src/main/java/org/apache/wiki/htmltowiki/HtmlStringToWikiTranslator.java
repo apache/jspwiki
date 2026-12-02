@@ -40,6 +40,8 @@ import java.io.StringReader;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Converting Html to Wiki Markup with NekoHtml for converting html to xhtml and
@@ -47,7 +49,7 @@ import java.util.Set;
  *
  */
 public class HtmlStringToWikiTranslator {
-
+    private static final Logger LOG = LoggerFactory.getLogger(HtmlStringToWikiTranslator.class);
     /** Hands JDOM the HTML parser directly, as it would set SAX features on it that the parser does not know about. */
     private static final XMLReaderJDOMFactory HTML_READER_FACTORY = new XMLReaderJDOMFactory() {
         @Override
@@ -125,8 +127,32 @@ public class HtmlStringToWikiTranslator {
      */
     private Element htmlStringToElement( final String html ) throws JDOMException, IOException {
         final SAXBuilder builder = new SAXBuilder( HTML_READER_FACTORY, null, null );
-        //builder.setProperty( XMLConstants.ACCESS_EXTERNAL_DTD, "" );
-        //builder.setProperty( XMLConstants.ACCESS_EXTERNAL_SCHEMA, "" );
+        
+        try {
+            // disallow DOCTYPE declarations
+            builder.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        } catch (Exception ex) {
+            LOG.debug(ex.getMessage());
+        }
+        try {
+            // Disable external general and parameter entities
+            builder.setFeature("http://xml.org/sax/features/external-general-entities", false);
+        } catch (Exception ex) {
+            LOG.debug(ex.getMessage());
+        }
+        try {
+            builder.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+        } catch (Exception ex) {
+            LOG.debug(ex.getMessage());
+        }
+
+        try {
+            // Disable external DTDs and entity expansion
+            builder.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+        } catch (Exception ex) {
+            LOG.debug(ex.getMessage());
+        }
+        builder.setExpandEntities(false);
         final Document doc = builder.build( new StringReader( html ) );
         return doc.getRootElement();
     }
@@ -150,8 +176,10 @@ public class HtmlStringToWikiTranslator {
     private static final class AttributeUriFilter extends XMLFilterImpl {
 
         private static final Set< String > EXTERNAL_ENTITY_FEATURES = new HashSet<>( Arrays.asList(
+                "http://apache.org/xml/features/disallow-doctype-decl",
                 "http://xml.org/sax/features/external-general-entities",
-                "http://xml.org/sax/features/external-parameter-entities" ) );
+                "http://xml.org/sax/features/external-parameter-entities",
+                "http://apache.org/xml/features/nonvalidating/load-external-dtd") );
 
         AttributeUriFilter( final XMLReader parent ) {
             super( parent );
