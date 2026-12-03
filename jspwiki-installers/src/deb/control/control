@@ -1,0 +1,13 @@
+Package: jspwiki
+Version: [[version]]
+Section: web
+Priority: optional
+Architecture: all
+Depends: tomcat10 | tomcat, openjdk-17-jre-headless | default-jre-headless
+Maintainer: Apache JSPWiki <dev@jspwiki.apache.org>
+Description: Apache JSPWiki, a feature-rich and extensible WikiWiki engine
+ Installs JSPWiki.war to /usr/share/jspwiki and jspwiki-custom.properties
+ to /etc/jspwiki, with data directories under /var/lib/jspwiki and
+ /var/log/jspwiki, for deployment under this distribution's own Tomcat
+ package. See /usr/share/doc/jspwiki/tomcat-context-example.xml for how
+ to point Tomcat at the installed WAR.
