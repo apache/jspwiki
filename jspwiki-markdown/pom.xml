@@ -22,7 +22,7 @@
   <parent>
     <groupId>org.apache.jspwiki</groupId>
     <artifactId>jspwiki-builder</artifactId>
-    <version>2.12.6-SNAPSHOT</version>
+    <version>2.12.7-SNAPSHOT</version>
   </parent>
 
   <artifactId>jspwiki-markdown</artifactId>
@@ -89,11 +89,6 @@
     <dependency>
       <groupId>org.apache.logging.log4j</groupId>
       <artifactId>log4j-core</artifactId>
-    </dependency>
-
-    <dependency>
-      <groupId>org.apache.commons</groupId>
-      <artifactId>commons-text</artifactId>
     </dependency>
 
     <dependency>
