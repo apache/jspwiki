@@ -16,11 +16,22 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
-**2026-11-30  Arturo Bernal (abernal AT apache DOT org)**
+**2026-12-03  Arturo Bernal (abernal AT apache DOT org)**
 
-* _3.0.2-git-4_
+* _3.0.2-git-6_
 
 * New module [JSPWIKI-1397](https://issues.apache.org/jira/browse/JSPWIKI-1397): `jspwiki-installers` builds a .deb (always) and an .rpm (under the `rpm` profile) that install JSPWiki.war for deployment under a Linux distribution's own Tomcat package, with config and data directories under the Filesystem Hierarchy Standard; tested end to end on Debian 12 + tomcat10 and on Fedora 45 + tomcat (both Jakarta-based Tomcat 10.1), see the module's README for what was found along the way. Addressing review by Alex O'Ree: the `.deb` no longer offers `tomcat9` as an alternative (javax.servlet, incompatible, and no longer a server package on Debian 12 anyway) and both packages now also require a Java 17+ runtime explicitly, since the Tomcat packages' own dependency only guarantees Java 8/11+; added an `.rpm` `%postun` (`.deb` already had one) that removes the `jspwiki` group, data/log directories and the systemd drop-in/Context fragment dropped by `%post`, only on final removal, not on upgrade
+
+**2026-12-02  Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.2-git-5_
+* [JSPWIKI-1429](https://issues.apache.org/jira/browse/JSPWIKI-1429) Add Maven Wrapper (mvnw/mvnw.cmd), mirroring the setup already used by httpcomponents-client/httpcomponents-core.
+
+**2026-12-01  Alex O'Ree (alexoree AT apache DOT org)**
+
+* _3.0.2-git-4_
+* [JSPWIKI-1396](https://issues.apache.org/jira/browse/JSPWIKI-1396) Safeguards to getting jspwiki to boot in specific environments.
+* [JSPWIKI-1398](https://issues.apache.org/jira/browse/JSPWIKI-1398) See JIRA for details.
 
 **2026-11-29  Alex O'Ree (alexoree AT apache DOT org)**
 

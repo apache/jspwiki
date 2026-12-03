@@ -117,20 +117,40 @@ public abstract class AbstractFileProvider implements PageProvider {
     public void initialize( final Engine engine, final Properties properties ) throws NoRequiredPropertyException, IOException, FileNotFoundException {
         LOG.debug( "Initing FileSystemProvider" );
         m_pageDirectory = TextUtil.getCanonicalFilePathProperty( properties, PROP_PAGEDIR,
-                                                          System.getProperty( "user.home" ) + File.separator + "jspwiki-files" );
-
-        final File f = new File( m_pageDirectory );
-
+                                    System.getProperty( "user.home" ) + File.separator + "jspwiki-files" );
+        //note, some linux environments will return /nonexistent/ for m_pageDirectory and will fail with mkdirs
+        File f = new File( m_pageDirectory );
+        
         if( !f.exists() ) {
             if( !f.mkdirs() ) {
-                throw new IOException( "Failed to create page directory " + f.getAbsolutePath() + " , please check property " + PROP_PAGEDIR );
+                if (properties.getProperty(PROP_PAGEDIR) == null) {
+                    LOG.error("could not mkdir to " + f.getAbsolutePath() + " retrying using java.io.tmpdir. Any and all"
+                            + " wiki page changes will not persist!. Also note that " + 
+                            PROP_PAGEDIR + " setting is NOT set in jspwiki-custom.properties. This is probably during a first boot up type"
+                                    + " of scenario and hopefully you hit Install.jsp to set up the configuration.", new Exception(PROP_PAGEDIR + " is not set"));
+                    m_pageDirectory = TextUtil.getCanonicalFilePathProperty( properties, PROP_PAGEDIR,
+                            System.getProperty( "java.io.tmpdir" ) + File.separator + "jspwiki-files" );
+                    f = new File( m_pageDirectory );
+                } 
+                //else we'll throw in the next block
+            } else {
+                LOG.debug(f.getAbsolutePath() + " mkdir worked");
+            }
+        } else {
+            LOG.debug(f.getAbsolutePath() + " exists");
+        }
+        
+        if( !f.exists() ) {
+            if( !f.mkdirs() ) {
+                throw new IOException( "Failed to create page directory " + f.getAbsolutePath() + ", please check property " + PROP_PAGEDIR +
+                        System.getProperty( "user.home" ) + " " + System.getProperty( "java.io.tmpdir" ));
             }
         } else {
             if( !f.isDirectory() ) {
                 throw new IOException( "Page directory is not a directory: " + f.getAbsolutePath() );
             }
             if( !f.canWrite() ) {
-                throw new IOException( "Page directory is not writable: " + f.getAbsolutePath() );
+                throw new IOException( "Page directory is not writable. See JSPWIKI-1396 for hints: " + f.getAbsolutePath() );
             }
         }
 

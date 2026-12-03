@@ -267,7 +267,7 @@ public class DefaultUserManager implements UserManager {
             try {
                 final AuthenticationManager mgr = m_engine.getManager( AuthenticationManager.class );
                 if( !mgr.isContainerAuthenticated() ) {
-                    mgr.login( session, null, profile.getLoginName(), profile.getPassword() );
+                    mgr.login( session, context.getHttpRequest(), profile.getLoginName(), profile.getPassword() );
                 }
             } catch( final WikiException e ) {
                 throw new WikiSecurityException( e.getMessage(), e );
