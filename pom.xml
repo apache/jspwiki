@@ -609,6 +609,16 @@
                 <message>BUILD REQUIRES MAVEN ${maven.version}</message>
                 <version>[${maven.version},)</version>
               </requireMavenVersion>
+              <dependencyConvergence />
+              <banDuplicatePomDependencyVersions />
+              <bannedDependencies>
+                <excludes>
+                  <exclude>org.apache.logging.log4j:log4j-core:(,2.17.0)</exclude>
+                  <!-- the 210 adapters still need this 
+                    <exclude>log4j:log4j</exclude>
+                    -->
+                </excludes>
+              </bannedDependencies>
             </rules>
           </configuration>
         </plugin>
