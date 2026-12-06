@@ -16,6 +16,23 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+**2026-12-03  Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.2-git-6_
+
+* [JSPWIKI-572](https://issues.apache.org/jira/browse/JSPWIKI-572): tests for the `IndexPlugin`: the pages are grouped by their first letter and sorted, no entry is empty, and the pages whose names differ only in the case of a letter are all listed.
+
+**2026-12-02  Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.2-git-5_
+* [JSPWIKI-1429](https://issues.apache.org/jira/browse/JSPWIKI-1429) Add Maven Wrapper (mvnw/mvnw.cmd), mirroring the setup already used by httpcomponents-client/httpcomponents-core.
+
+**2026-12-01  Alex O'Ree (alexoree AT apache DOT org)**
+
+* _3.0.2-git-4_
+* [JSPWIKI-1396](https://issues.apache.org/jira/browse/JSPWIKI-1396) Safeguards to getting jspwiki to boot in specific environments.
+* [JSPWIKI-1398](https://issues.apache.org/jira/browse/JSPWIKI-1398) See JIRA for details.
+
 **2026-11-29  Alex O'Ree (alexoree AT apache DOT org)**
 
 * _3.0.2-git-3_
@@ -28,6 +45,7 @@ under the License.
 * [JSPWIKI-1389](https://issues.apache.org/jira/browse/JSPWIKI-1389) fix for portable build and the never ending classpath issues 
 * [JSPWIKI-1392](https://issues.apache.org/jira/browse/JSPWIKI-1392) see jira for details
 
+>>>>>>> upstream/master
 
 **2026-11-19  Arturo Bernal (abernal AT apache DOT org)**
 * _3.0.2-git-1_
