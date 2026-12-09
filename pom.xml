@@ -48,11 +48,11 @@
     <akismet-java.version>1.0.0</akismet-java.version>
     <awaitility.version>4.3.0</awaitility.version>
     <aws-java-sdk-kendra.version>1.12.797</aws-java-sdk-kendra.version>
-    <commons-codec.version>1.22.1</commons-codec.version>
+    <commons-codec.version>1.23.0</commons-codec.version>
     <commons-collections.version>4.6.0</commons-collections.version>
     <commons-fileupload.version>2.0.0-M5</commons-fileupload.version>
     <commons-io.version>2.22.0</commons-io.version>
-    <commons-lang.version>3.21.0</commons-lang.version>
+    <commons-lang.version>3.22.0</commons-lang.version>
     <commons-net.version>3.13.0</commons-net.version>
     <commons-text.version>1.15.0</commons-text.version>
     <commons-validator.version>1.11.0</commons-validator.version>
@@ -70,7 +70,7 @@
     <jakarta-mail.version>2.0.2</jakarta-mail.version>
     <jakarta-mail-api.version>2.1.5</jakarta-mail-api.version>
     <jakarta-servlet-api.version>6.1.0</jakarta-servlet-api.version>
-    <java-diff-utils-version>4.16</java-diff-utils-version>
+    <java-diff-utils-version>4.18</java-diff-utils-version>
     <jacoco-version>0.8.16</jacoco-version>
     <jamm.version>0.4.0</jamm.version>
     <jaxen.version>2.0.6</jaxen.version>
@@ -86,8 +86,8 @@
     <oro.version>2.0.8</oro.version>
     <rome.version>2.1.0</rome.version>
     <sandler.version>0.5</sandler.version>
-    <selenide.version>7.18.1</selenide.version>
-    <slf4j.version>2.0.18</slf4j.version>
+    <selenide.version>7.19.2</selenide.version>
+    <slf4j.version>2.0.20</slf4j.version>
     <tika.version>3.3.2</tika.version>
     <tomcat.version>10.1.60</tomcat.version>
     <xstream.version>1.4.21</xstream.version>
@@ -97,8 +97,8 @@
     <plugin.clean.version>3.5.0</plugin.clean.version>
     <plugin.compiler.version>3.16.0</plugin.compiler.version>
     <plugin.dependency.version>3.11.0</plugin.dependency.version>
-    <plugin.enforcer.version>3.6.3</plugin.enforcer.version>
-    <plugin.failsafe.version>3.6.0</plugin.failsafe.version>
+    <plugin.enforcer.version>3.7.0</plugin.enforcer.version>
+    <plugin.failsafe.version>3.6.1</plugin.failsafe.version>
     <plugin.install.version>3.2.0</plugin.install.version>
     <plugin.jar.version>3.5.1</plugin.jar.version>
     <plugin.javadoc.version>3.12.0</plugin.javadoc.version>
