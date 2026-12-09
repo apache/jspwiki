@@ -28,6 +28,8 @@
 <%@ page import="org.apache.wiki.api.spi.Wiki" %>
 <%@ page import="org.apache.wiki.api.exceptions.RedirectException" %>
 <%@ page import="org.apache.wiki.auth.AuthorizationManager" %>
+<%@ page import="org.apache.wiki.auth.permissions.PagePermission" %>
+<%@ page import="org.apache.wiki.auth.permissions.PermissionFactory" %>
 <%@ page import="org.apache.wiki.http.filter.CsrfProtectionFilter" %>
 <%@ page import="org.apache.wiki.auth.login.CookieAssertionLoginModule" %>
 <%@ page import="org.apache.wiki.filters.SpamFilter" %>
@@ -61,6 +63,15 @@
 
 	    return val;
 	}
+
+	// Author and link are appended verbatim into the page's wiki markup, so these delimiters would let either
+	// field introduce access-rule or plugin markup instead of plain text.
+	String stripMarkupDelimiters( String val ) {
+	    if( val == null ) {
+	        return null;
+	    }
+	    return val.replace( "[", "" ).replace( "]", "" ).replace( "{", "" ).replace( "}", "" );
+	}
 %>
 
 <%
@@ -88,8 +99,8 @@
     String ok       = request.getParameter( "ok" );
     String preview  = request.getParameter( "preview" );
     String cancel   = request.getParameter( "cancel" );
-    String author   = TextUtil.replaceEntities( request.getParameter( "author" ) );
-    String link     = TextUtil.replaceEntities( request.getParameter( "link" ) );
+    String author   = stripMarkupDelimiters( TextUtil.replaceEntities( request.getParameter( "author" ) ) );
+    String link     = stripMarkupDelimiters( TextUtil.replaceEntities( request.getParameter( "link" ) ) );
     String remember = TextUtil.replaceEntities( request.getParameter( "remember" ) );
     String changenote = MessageFormat.format( rb.getString( "comment.changenote" ), commentDate, commentedBy );
 
@@ -204,7 +215,9 @@
         //  WYSIWYG editor sends us its greetings
         //
         String htmlText = findParam( pageContext, "htmlPageText" );
-        if( htmlText != null && cancel == null ) {
+        boolean canEditPage = wiki.getManager( AuthorizationManager.class ).checkPermission( wikiSession,
+                PermissionFactory.getPagePermission( wikipage, PagePermission.EDIT_ACTION ) );
+        if( htmlText != null && cancel == null && canEditPage ) {
         	commentText = new HtmlStringToWikiTranslator( wiki ).translate(htmlText,wikiContext);
         }
 
