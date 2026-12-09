@@ -20,6 +20,7 @@ under the License.
 
 * _3.0.2-git-6_
 
+* New module [JSPWIKI-1397](https://issues.apache.org/jira/browse/JSPWIKI-1397): `jspwiki-installers` builds a .deb (always) and an .rpm (under the `rpm` profile) that install JSPWiki.war for deployment under a Linux distribution's own Tomcat package, with config and data directories under the Filesystem Hierarchy Standard; tested end to end on Debian 12 + tomcat10 and on Fedora 45 + tomcat (both Jakarta-based Tomcat 10.1), see the module's README for what was found along the way. Addressing review by Alex O'Ree: the `.deb` no longer offers `tomcat9` as an alternative (javax.servlet, incompatible, and no longer a server package on Debian 12 anyway) and both packages now also require a Java 17+ runtime explicitly, since the Tomcat packages' own dependency only guarantees Java 8/11+; added an `.rpm` `%postun` (`.deb` already had one) that removes the `jspwiki` group, data/log directories and the systemd drop-in/Context fragment dropped by `%post`, only on final removal, not on upgrade
 * [JSPWIKI-572](https://issues.apache.org/jira/browse/JSPWIKI-572): tests for the `IndexPlugin`: the pages are grouped by their first letter and sorted, no entry is empty, and the pages whose names differ only in the case of a letter are all listed.
 
 **2026-12-02  Arturo Bernal (abernal AT apache DOT org)**
@@ -44,8 +45,6 @@ under the License.
 * [JSPWIKI-1393](https://issues.apache.org/jira/browse/JSPWIKI-1393)  fix for forbidden page having a strange html title
 * [JSPWIKI-1389](https://issues.apache.org/jira/browse/JSPWIKI-1389) fix for portable build and the never ending classpath issues 
 * [JSPWIKI-1392](https://issues.apache.org/jira/browse/JSPWIKI-1392) see jira for details
-
->>>>>>> upstream/master
 
 **2026-11-19  Arturo Bernal (abernal AT apache DOT org)**
 * _3.0.2-git-1_
