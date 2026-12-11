@@ -1,0 +1,44 @@
+{
+    "schemaVersion": 1,
+    "key": "engineering",
+    "name": "Engineering",
+    "description": "Architecture notes, runbooks, and RFCs",
+    "defaultPage": "Main",
+    "defaultLocale": "en",
+    "createdAt": "2026-12-01T18:00:00Z",
+    "updatedAt": "2026-12-01T18:00:00Z",
+    "createdBy": "admin",
+    "archived": false,
+    "aclMode": "OVERRIDE",
+    "permissions": {
+        "view": {
+            "roles": ["Authenticated"],
+            "groups": ["EngTeam"],
+            "users": []
+        },
+        "edit": {
+            "groups": ["EngTeam"],
+            "users": []
+        },
+        "createPage": {
+            "groups": ["EngTeam"],
+            "users": []
+        },
+        "deletePage": {
+            "groups": ["EngLeads"],
+            "users": []
+        },
+        "upload": {
+            "groups": ["EngTeam"],
+            "users": []
+        },
+        "admin": {
+            "groups": ["EngLeads"],
+            "users": ["admin"]
+        }
+    },
+    "attributes": {
+        "theme": "default",
+        "allowPublicRead": false
+    }
+}

@@ -116,6 +116,9 @@ public interface Engine {
 
     /** If this property is set to false, we don't allow the creation of empty pages */
     String PROP_ALLOW_CREATION_OF_EMPTY_PAGES = "jspwiki.allowCreationOfEmptyPages";
+    
+    /** The name of the property containing the SpaceConfigProvider implementing class. The value is {@value}. */
+    String PROP_SPACE_CONFIG_IMPL = "jspwiki.spaceConfigManager";
 
     /**
      * Adapt Engine to a concrete type.
