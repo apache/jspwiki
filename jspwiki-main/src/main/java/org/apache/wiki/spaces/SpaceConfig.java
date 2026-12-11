@@ -46,6 +46,31 @@ public class SpaceConfig {
     private boolean archived = false;
     private AclMode aclMode = AclMode.OVERRIDE;
     private Map<String, PermissionGrant> permissions = new LinkedHashMap<>();
+    /**
+     * the intent is to provide an extensible key-value bag for optional,
+     * space-scoped metadata that doesn't warrant a dedicated top-level field on
+     * SpaceConfig or a schema bump.
+     *
+     * Here is how it is meant to be used:
+     *
+     * UI & Display Tweaks
+     *
+     * Space-specific visual cues or options, such as a theme override,
+     * accent/banner hint, or whether to show a space indicator badge in certain
+     * views.
+     *
+     * Policy / Behavior Flags Without Schema Churn
+     *
+     * Experimental or space-local toggles (like whether anonymous/public read
+     * is permitted in that space, or whether new pages default to a specific
+     * template) while iterating on the design.
+     *
+     * Plugin, Migration & Integration Metadata
+     *
+     * Storing importer provenance (such as the original Confluence space key or
+     * import timestamp from a migration run) or custom plugin settings tied to
+     * the space.
+     */
     private Map<String, Object> attributes = new LinkedHashMap<>();
 
     public SpaceConfig() {

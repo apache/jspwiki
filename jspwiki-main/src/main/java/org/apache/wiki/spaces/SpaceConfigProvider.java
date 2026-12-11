@@ -20,8 +20,8 @@ import org.apache.wiki.api.exceptions.ProviderException;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import java.util.Properties;
+import org.apache.wiki.api.engine.Initializable;
 import org.apache.wiki.api.providers.WLR;
 
 /**
@@ -33,13 +33,14 @@ import org.apache.wiki.api.providers.WLR;
  * @see FileSystemSpaceConfigProvider
  * @see WLR
  */
-public interface SpaceConfigProvider {
+public interface SpaceConfigProvider extends Initializable {
 
+    @Override
     void initialize(Engine engine, Properties props) throws ProviderException;
 
-    Collection< String> getSpaceKeys() throws ProviderException;
+    Collection<String> getSpaceKeys() throws ProviderException;
 
-    Optional< SpaceConfig> getSpace(String spaceKey) throws ProviderException;
+    SpaceConfig getSpace(String spaceKey) throws ProviderException;
 
     List<SpaceConfig> listSpaces(boolean includeArchived) throws ProviderException;
 

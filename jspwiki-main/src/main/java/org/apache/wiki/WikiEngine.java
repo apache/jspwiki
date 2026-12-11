@@ -89,6 +89,7 @@ import java.util.stream.Collectors;
 import org.apache.wiki.auth.SecurityVerificationUtility;
 import org.apache.wiki.api.core.Context;
 import org.apache.wiki.security.AuditLogger;
+import org.apache.wiki.spaces.FileSystemSpaceConfigProvider;
 import org.apache.wiki.spaces.SpaceConfigProvider;
 
 
@@ -296,7 +297,7 @@ public class WikiEngine implements Engine {
             final String aclClassName = m_properties.getProperty( PROP_ACL_MANAGER_IMPL, ClassUtil.getMappedClass( AclManager.class.getName() ).getName() );
             final String urlConstructorClassName = TextUtil.getStringProperty( props, PROP_URLCONSTRUCTOR, "DefaultURLConstructor" );
             final Class< URLConstructor > urlclass = ClassUtil.findClass( "org.apache.wiki.url", urlConstructorClassName );
-            final String spaceClassName = m_properties.getProperty( PROP_SPACE_CONFIG_IMPL, ClassUtil.getMappedClass( SpaceConfigProvider.class.getName() ).getName() );
+            final String spaceClassName = m_properties.getProperty( PROP_SPACE_CONFIG_IMPL, FileSystemSpaceConfigProvider.class.getCanonicalName());
 
             initComponent( CommandResolver.class, this, props );
             initComponent( urlclass.getName(), URLConstructor.class );
