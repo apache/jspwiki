@@ -62,6 +62,7 @@ public abstract class WikiTagBase extends TagSupport implements TryCatchFinally 
         m_wikiContext = null;
     }
     
+    @Override
     public int doStartTag() throws JspException {
         try {
             m_wikiContext = ( Context )pageContext.getAttribute( Context.ATTR_CONTEXT, PageContext.REQUEST_SCOPE );
@@ -79,9 +80,12 @@ public abstract class WikiTagBase extends TagSupport implements TryCatchFinally 
     /**
      *  This method is allowed to do pretty much whatever he wants.
      *  We then catch all mistakes.
+     * @return 
+     * @throws java.lang.Exception
      */
     public abstract int doWikiStartTag() throws Exception;
 
+    @Override
     public int doEndTag() throws JspException {
         return EVAL_PAGE;
     }
@@ -91,11 +95,13 @@ public abstract class WikiTagBase extends TagSupport implements TryCatchFinally 
     	LOG.error( th.getMessage(), th );
     }
 
+    @Override
     public void doFinally()
     {
         m_wikiContext = null;
     }
 
+    @Override
     public void setId( final String id)
     {
         super.setId( TextUtil.replaceEntities( id ) );

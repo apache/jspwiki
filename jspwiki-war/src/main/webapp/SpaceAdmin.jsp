@@ -1,570 +1,276 @@
-<%-- 
-    Document   : SpaceAdmin
-    Created on : Dec 11, 2026, 1:55:27 PM
---%>
-
-<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%--
-  Expected request attributes (populated by your JSP / Servlet / Action):
-    - mode: "create" or "edit" (defaults to "create")
-    - space: SpaceConfig instance when mode="edit" (or null for "create")
-    - csrfToken: optional anti-CSRF token string
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements.  See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership.  The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License.  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied.  See the License for the
+    specific language governing permissions and limitations
+    under the License.
 --%>
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <title>Space Configuration</title>
-        <style>
-            :root {
-                --bg: #f6f8fa;
-                --surface: #ffffff;
-                --border: #d0d7de;
-                --text: #1f2328;
-                --muted: #57606a;
-                --accent: #0969da;
-                --accent-hover: #0550ae;
-                --danger: #cf222e;
-                --badge-bg: #eef2f6;
-            }
-            * {
-                box-sizing: border-box;
-            }
-            body {
-                margin: 0;
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-                background: var(--bg);
-                color: var(--text);
-                line-height: 1.45;
-            }
-            .space-admin-wrap {
-                max-width: 980px;
-                margin: 2rem auto;
-                padding: 0 1rem 3rem;
-            }
-            .page-header {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                margin-bottom: 1.5rem;
-                gap: 1rem;
-            }
-            .page-header h1 {
-                margin: 0;
-                font-size: 1.5rem;
-            }
-            .subtitle {
-                color: var(--muted);
-                font-size: 0.9rem;
-                margin-top: 0.25rem;
-            }
-            .card {
-                background: var(--surface);
-                border: 1px solid var(--border);
-                border-radius: 8px;
-                padding: 1.25rem 1.5rem;
-                margin-bottom: 1.25rem;
-            }
-            .card h2 {
-                margin: 0 0 1rem;
-                font-size: 1.1rem;
-                border-bottom: 1px solid var(--border);
-                padding-bottom: 0.5rem;
-            }
-            .grid-2 {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-                gap: 1rem;
-            }
-            .field {
-                margin-bottom: 1rem;
-            }
-            .field label {
-                display: block;
-                font-weight: 600;
-                font-size: 0.875rem;
-                margin-bottom: 0.35rem;
-            }
-            .field .hint {
-                display: block;
-                font-size: 0.78rem;
-                color: var(--muted);
-                margin-top: 0.25rem;
-            }
-            input[type="text"],
-            select,
-            textarea {
-                width: 100%;
-                padding: 0.5rem 0.65rem;
-                border: 1px solid var(--border);
-                border-radius: 6px;
-                font-size: 0.9rem;
-                color: var(--text);
-                background: #fff;
-            }
-            input[readonly] {
-                background: var(--badge-bg);
-                color: var(--muted);
-            }
-            textarea {
-                min-height: 76px;
-                resize: vertical;
-            }
-            .checkbox-row {
-                display: flex;
-                align-items: center;
-                gap: 0.5rem;
-                padding-top: 0.4rem;
-            }
-            .checkbox-row label {
-                margin: 0;
-                font-weight: 500;
-            }
-            table.perm-table {
-                width: 100%;
-                border-collapse: collapse;
-                font-size: 0.875rem;
-            }
-            table.perm-table th,
-            table.perm-table td {
-                border: 1px solid var(--border);
-                padding: 0.5rem;
-                text-align: left;
-                vertical-align: top;
-            }
-            table.perm-table th {
-                background: var(--badge-bg);
-                font-weight: 600;
-            }
-            table.perm-table input[type="text"] {
-                padding: 0.35rem 0.5rem;
-                font-size: 0.82rem;
-            }
-            .action-badge {
-                display: inline-block;
-                font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-                background: var(--badge-bg);
-                padding: 0.15rem 0.4rem;
-                border-radius: 4px;
-                font-size: 0.82rem;
-            }
-            .attr-row {
-                display: grid;
-                grid-template-columns: 1fr 1.5fr auto;
-                gap: 0.5rem;
-                margin-bottom: 0.5rem;
-                align-items: center;
-            }
-            .btn {
-                display: inline-flex;
-                align-items: center;
-                gap: 0.35rem;
-                padding: 0.5rem 0.95rem;
-                border-radius: 6px;
-                border: 1px solid var(--border);
-                background: var(--surface);
-                color: var(--text);
-                font-size: 0.875rem;
-                font-weight: 600;
-                cursor: pointer;
-                text-decoration: none;
-            }
-            .btn:hover {
-                background: var(--badge-bg);
-            }
-            .btn-primary {
-                background: var(--accent);
-                border-color: var(--accent);
-                color: #fff;
-            }
-            .btn-primary:hover {
-                background: var(--accent-hover);
-                border-color: var(--accent-hover);
-            }
-            .btn-danger-ghost {
-                color: var(--danger);
-                border-color: transparent;
-                background: transparent;
-                padding: 0.35rem 0.5rem;
-            }
-            .btn-danger-ghost:hover {
-                background: #fff1f2;
-            }
-            .form-actions {
-                display: flex;
-                justify-content: flex-end;
-                gap: 0.75rem;
-                margin-top: 1.25rem;
-            }
-            .alert {
-                padding: 0.75rem 1rem;
-                border-radius: 6px;
-                margin-bottom: 1rem;
-                font-size: 0.875rem;
-                display: none;
-            }
-            .alert-error {
-                background: #ffebe9;
-                border: 1px solid #ff8182;
-                color: #82071e;
-            }
-            .alert-success {
-                background: #dafbe1;
-                border: 1px solid #4ac26b;
-                color: #116329;
-            }
-        </style>
-    </head>
-    <body>
-        <div class="space-admin-wrap">
-            <div class="page-header">
-                <div>
-                    <h1 id="pageTitle">Create Space</h1>
-                    <div class="subtitle" id="pageSubtitle">Configure namespace metadata, ACL mode, permissions, and custom attributes.</div>
-                </div>
-                <a class="btn" href="Spaces.jsp">Back to Spaces</a>
-            </div>
+<%@page import="org.apache.wiki.api.core.ContextEnum"%>
+<%@page import="tools.jackson.databind.node.ObjectNode"%>
+<%@page import="tools.jackson.databind.ObjectMapper"%>
+<%@page import="tools.jackson.databind.JsonNode"%>
+<%@page import="java.util.ArrayList"%>
+<%@page import="java.util.Iterator"%>
+<%@page import="org.apache.wiki.spaces.PermissionGrant"%>
+<%@page import="java.time.Instant"%>
+<%@page import="org.apache.wiki.spaces.AclMode"%>
+<%@page import="java.util.Map"%>
+<%@page import="java.util.LinkedHashMap"%>
+<%@page import="java.util.List"%>
+<%@page import="org.apache.wiki.WikiContext"%>
+<%@ page import="org.apache.wiki.api.core.Context" %>
+<%@ page import="org.apache.wiki.api.core.Engine" %>
+<%@ page import="org.apache.wiki.api.exceptions.ProviderException" %>
+<%@ page import="org.apache.wiki.api.spi.Wiki" %>
+<%@ page import="org.apache.wiki.spaces.SpaceConfig" %>
+<%@ page import="org.apache.wiki.spaces.SpaceConfigProvider" %>
+<%@ page import="org.apache.wiki.ui.TemplateManager" %>
+<%@ page errorPage="/Error.jsp" %>
+<%@ taglib uri="http://jspwiki.apache.org/tags" prefix="wiki" %>
+<%!
+ 
 
-            <div id="feedbackAlert" class="alert" role="alert"></div>
+  private static final List< String > SPACE_ACTIONS = List.of(
+      "view", "edit", "createPage", "deletePage", "upload", "admin"
+  );
 
-            <form id="spaceConfigForm" method="post" action="SpaceAdmin.jsp">
-                <input type="hidden" id="mode" name="mode" value="${empty mode ? 'create' : mode}" />
-                <input type="hidden" id="schemaVersion" name="schemaVersion" value="1" />
-                <c:if test="${not empty csrfToken}">
-                    <input type="hidden" name="csrfToken" value="${csrfToken}" />
-                </c:if>
+  private SpaceConfig buildSpaceConfigFromRequest( final HttpServletRequest request,
+                                                   final SpaceConfig existing,
+                                                   final String mode ) throws Exception {
+      final SpaceConfig config = ( existing != null ) ? existing : new SpaceConfig();
+      final String paramsJson = request.getParameter( "params" );
 
-                <!-- 1. General Metadata -->
-                <section class="card">
-                    <h2>General Details</h2>
-                    <div class="grid-2">
-                        <div class="field">
-                            <label for="spaceName">Display Name *</label>
-                            <input type="text" id="spaceName" name="name" required maxlength="120"
-                                   placeholder="e.g., Engineering" value="${space.name}" />
-                            <span class="hint">Human-readable title shown in space lists and headers.</span>
-                        </div>
+      if ( paramsJson != null && !paramsJson.isBlank() ) {
+          populateFromJson( config, paramsJson );
+      } else {
+          populateFromFormFields( config, request );
+      }
 
-                        <div class="field">
-                            <label for="spaceKey">Space Key *</label>
-                            <input type="text" id="spaceKey" name="key" required maxlength="64"
-                                   pattern="[A-Za-z0-9_-]+" placeholder="e.g., engineering" value="${space.key}" />
-                            <span class="hint">URL &amp; directory identifier (letters, numbers, hyphens, underscores).</span>
-                        </div>
-                    </div>
+      // Preserve immutable key in edit mode if already present
+      if ( "edit".equalsIgnoreCase( mode ) && existing != null && existing.getKey() != null ) {
+          config.setKey( existing.getKey() );
+      }
 
-                    <div class="field">
-                        <label for="description">Description</label>
-                        <textarea id="description" name="description" maxlength="500"
-                                  placeholder="Purpose, scope, or guidelines for this space...">${space.description}</textarea>
-                    </div>
+      if ( config.getDefaultPage() == null || config.getDefaultPage().isBlank() ) {
+          config.setDefaultPage( "Main" );
+      }
+      if ( config.getSchemaVersion() <= 0 ) {
+          config.setSchemaVersion( SpaceConfig.CURRENT_SCHEMA_VERSION );
+      }
 
-                    <div class="grid-2">
-                        <div class="field">
-                            <label for="defaultPage">Default Landing Page</label>
-                            <input type="text" id="defaultPage" name="defaultPage" maxlength="128"
-                                   placeholder="Main" value="${empty space.defaultPage ? 'Main' : space.defaultPage}" />
-                            <span class="hint">Page opened when navigating to the root of this space.</span>
-                        </div>
+      final Instant now = Instant.now();
+      if ( existing == null || !"edit".equalsIgnoreCase( mode ) ) {
+          config.setCreatedAt( now );
+          if ( request.getRemoteUser() != null ) {
+              config.setCreatedBy( request.getRemoteUser() );
+          }
+      }
+      config.setUpdatedAt( now );
 
-                        <div class="field">
-                            <label for="defaultLocale">Default Locale</label>
-                            <input type="text" id="defaultLocale" name="defaultLocale" maxlength="16"
-                                   placeholder="e.g., en or en-US" value="${space.defaultLocale}" />
-                            <span class="hint">Optional default language tag for pages in this space.</span>
-                        </div>
-                    </div>
+      return config;
+  }
 
-                    <div class="field">
-                        <div class="checkbox-row">
-                            <input type="checkbox" id="archived" name="archived" ${space.archived ? 'checked' : ''} />
-                            <label for="archived">Archived (read-only / hidden from active space pickers by default)</label>
-                        </div>
-                    </div>
-                </section>
+  private void populateFromJson( final SpaceConfig config, final String jsonText ) throws Exception {
+      // Example using Jackson ObjectMapper (replace with your JSON library if using Gson/org.json)
+      final ObjectMapper mapper =
+          new ObjectMapper();
+      final JsonNode root = mapper.readTree( jsonText );
 
-                <!-- 2. Access Control & Permissions -->
-                <section class="card">
-                    <h2>Access Control</h2>
-                    <div class="field" style="max-width: 420px;">
-                        <label for="aclMode">ACL Evaluation Mode</label>
-                        <select id="aclMode" name="aclMode">
-                            <option value="INHERIT_OR_FALLBACK" ${space.aclMode == 'INHERIT_OR_FALLBACK' ? 'selected' : ''}>
-                                INHERIT_OR_FALLBACK — Use space permissions when page has no ACL
-                            </option>
-                            <option value="OVERRIDE" ${space.aclMode == 'OVERRIDE' ? 'selected' : ''}>
-                                OVERRIDE — Space permissions govern pages in this space
-                            </option>
-                            <option value="RESTRICT_ONLY" ${space.aclMode == 'RESTRICT_ONLY' ? 'selected' : ''}>
-                                RESTRICT_ONLY — Require both space access and page ACL access
-                            </option>
-                        </select>
-                        <span class="hint">Controls how space permissions interact with page-level ACLs.</span>
-                    </div>
+      if ( root.hasNonNull( "schemaVersion" ) ) {
+          config.setSchemaVersion( root.get( "schemaVersion" ).asInt( SpaceConfig.CURRENT_SCHEMA_VERSION ) );
+      }
+      if ( root.hasNonNull( "key" ) ) {
+          config.setKey( root.get( "key" ).asText().trim() );
+      }
+      if ( root.hasNonNull( "name" ) ) {
+          config.setName( root.get( "name" ).asText().trim() );
+      }
+      config.setDescription( root.hasNonNull( "description" ) ? root.get( "description" ).asText().trim() : "" );
+      config.setDefaultPage( root.hasNonNull( "defaultPage" ) ? root.get( "defaultPage" ).asText().trim() : "Main" );
+      config.setDefaultLocale(
+          root.hasNonNull( "defaultLocale" ) && !root.get( "defaultLocale" ).asText().isBlank()
+              ? root.get( "defaultLocale" ).asText().trim()
+              : null
+      );
+      config.setArchived( root.path( "archived" ).asBoolean( false ) );
 
-                    <div class="field" style="margin-bottom: 0;">
-                        <label>Space Action Permissions</label>
-                        <span class="hint" style="margin-bottom: 0.5rem;">
-                            Enter comma-separated names for each principal type (e.g., <code>Authenticated</code>, <code>EngTeam</code>, <code>alice</code>).
-                        </span>
-                        <table class="perm-table" id="permissionsTable">
-                            <thead>
-                                <tr>
-                                    <th style="width: 150px;">Action</th>
-                                    <th>Roles</th>
-                                    <th>Groups</th>
-                                    <th>Users</th>
-                                </tr>
-                            </thead>
-                            <tbody id="permissionsBody">
-                                <!-- Populated via JS for clean serialization & hydration -->
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
+      if ( root.hasNonNull( "aclMode" ) ) {
+          config.setAclMode( AclMode.valueOf( root.get( "aclMode" ).asText().trim() ) );
+      }
 
-                <!-- 3. Custom Attributes -->
-                <section class="card">
-                    <h2>Custom Attributes</h2>
-                    <div class="field" style="margin-bottom: 0.5rem;">
-                        <span class="hint">Optional key-value metadata stored in <code>space.json</code> under <code>attributes</code>.</span>
-                    </div>
-                    <div id="attributesContainer"></div>
-                    <button type="button" class="btn" id="addAttributeBtn">+ Add Attribute</button>
-                </section>
+      final Map< String, PermissionGrant > perms = new LinkedHashMap<>();
+      final JsonNode permsNode = root.path( "permissions" );
+      for ( final String action : SPACE_ACTIONS ) {
+          final PermissionGrant grant = new PermissionGrant();
+          final JsonNode grantNode = permsNode.path( action );
+          if ( grantNode.isObject() ) {
+              grant.setRoles( readStringList( grantNode.path( "roles" ) ) );
+              grant.setGroups( readStringList( grantNode.path( "groups" ) ) );
+              grant.setUsers( readStringList( grantNode.path( "users" ) ) );
+          }
+          perms.put( action, grant );
+      }
+      config.setPermissions( perms );
 
-                <div class="form-actions">
-                    <a class="btn" href="Spaces.jsp">Cancel</a>
-                    <button type="submit" class="btn btn-primary" id="submitBtn">Save Space</button>
-                </div>
-            </form>
-        </div>
+      final Map< String, Object > attrs = new LinkedHashMap<>();
+      final JsonNode attrsNode = root.path( "attributes" );
+      if ( attrsNode.isObject() ) {
+          final Iterator< String > fields = ((ObjectNode)attrsNode).propertyNames().iterator();
+          while ( fields.hasNext() ) {
+              String fieldName = fields.next();
+              attrs.put( fieldName, mapper.convertValue( attrsNode.get(fieldName),  Object.class ) );
+          }
+      }
+      config.setAttributes( attrs );
+  }
 
-        <script>
-            (function () {
-                const ACTIONS = ["view", "edit", "createPage", "deletePage", "upload", "admin"];
+  private List< String > readStringList( final JsonNode arrayNode ) {
+      final List< String > list = new ArrayList<>();
+      if ( arrayNode != null && arrayNode.isArray() ) {
+          for ( final JsonNode item : arrayNode ) {
+              if ( item != null && !item.isNull() ) {
+                  final String val = item.asText().trim();
+                  if ( !val.isEmpty() ) {
+                      list.add( val );
+                  }
+              }
+          }
+      }
+      return list;
+  }
 
-                // Initial data hook: replace or hydrate from server-rendered JSON if desired
-                const initialConfig = window.__INITIAL_SPACE_CONFIG__ || null;
-                const modeInput = document.getElementById("mode");
-                const isEdit = (modeInput.value === "edit") || Boolean(initialConfig && initialConfig.key);
+  private void populateFromFormFields( final SpaceConfig config, final HttpServletRequest request ) {
+      final String key = request.getParameter( "key" );
+      final String name = request.getParameter( "name" );
+      final String description = request.getParameter( "description" );
+      final String defaultPage = request.getParameter( "defaultPage" );
+      final String defaultLocale = request.getParameter( "defaultLocale" );
+      final String archivedParam = request.getParameter( "archived" );
+      final String aclModeParam = request.getParameter( "aclMode" );
 
-                const nameInput = document.getElementById("spaceName");
-                const keyInput = document.getElementById("spaceKey");
-                const pageTitle = document.getElementById("pageTitle");
-                const pageSubtitle = document.getElementById("pageSubtitle");
-                const submitBtn = document.getElementById("submitBtn");
-                const permsBody = document.getElementById("permissionsBody");
-                const attrsContainer = document.getElementById("attributesContainer");
-                const feedbackAlert = document.getElementById("feedbackAlert");
+      if ( key != null ) {
+          config.setKey( key.trim() );
+      }
+      if ( name != null ) {
+          config.setName( name.trim() );
+      }
+      config.setDescription( description != null ? description.trim() : "" );
+      config.setDefaultPage( ( defaultPage != null && !defaultPage.isBlank() ) ? defaultPage.trim() : "Main" );
+      config.setDefaultLocale( ( defaultLocale != null && !defaultLocale.isBlank() ) ? defaultLocale.trim() : null );
+      config.setArchived( "on".equalsIgnoreCase( archivedParam ) || "true".equalsIgnoreCase( archivedParam ) );
 
-                let keyManuallyEdited = false;
+      if ( aclModeParam != null && !aclModeParam.isBlank() ) {
+          config.setAclMode( AclMode.valueOf( aclModeParam.trim() ) );
+      }
+  }
+   
+  %>
+  
+  <%
+  Engine wiki = Wiki.engine().find( getServletConfig() );
+    // Create wiki context and check for authorization
+  Context wikiContext = Wiki.context().create( wiki, request, ContextEnum.PAGE_VIEW.getRequestContext() );
+  request.setAttribute( Context.ATTR_CONTEXT, wikiContext );
+  final SpaceConfigProvider provider = wiki.getManager( SpaceConfigProvider.class );
 
-                if (isEdit) {
-                    modeInput.value = "edit";
-                    pageTitle.textContent = "Edit Space" + (keyInput.value ? " (" + keyInput.value + ")" : "");
-                    pageSubtitle.textContent = "Update space metadata, ACL evaluation mode, and permission grants.";
-                    submitBtn.textContent = "Update Space";
-                    keyInput.readOnly = true;
-                } else {
-                    pageTitle.textContent = "Create Space";
-                    submitBtn.textContent = "Create Space";
-                }
+  String mode = request.getParameter( "mode" );
+  final String spaceParam = request.getParameter( "space" );
+  SpaceConfig space = null;
+  String errorMessage = null;
+  if ( "POST".equalsIgnoreCase( request.getMethod() ) ) {
+            // CsrfProtectionFilter runs prior to JSP; read & validate params / SpaceConfig payload here
 
-                // Auto-generate slug key from display name in create mode unless edited manually
-                nameInput.addEventListener("input", () => {
-                    if (isEdit || keyManuallyEdited)
-                        return;
-                    const slug = nameInput.value
-                            .trim()
-                            .toLowerCase()
-                            .replace(/[^a-z0-9_-]+/g, "-")
-                            .replace(/^-+|-+$/g, "")
-                            .slice(0, 64);
-                    keyInput.value = slug;
-                });
+      mode = ( mode != null && !mode.isBlank() ) ? mode : "create";
+      try {
+          if ( provider == null ) {
+              throw new IllegalStateException( "SpaceConfigProvider is not initialized." );
+          }
 
-                keyInput.addEventListener("input", () => {
-                    if (!isEdit)
-                        keyManuallyEdited = true;
-                });
+          final String targetKey = ( spaceParam != null && !spaceParam.isBlank() )
+              ? spaceParam.trim()
+              : request.getParameter( "key" );
+          final SpaceConfig existing = ( targetKey != null && !targetKey.isBlank() )
+              ? provider.getSpace( targetKey )
+              : null;
 
-                function joinList(arr) {
-                    return Array.isArray(arr) ? arr.join(", ") : "";
-                }
+          final SpaceConfig toSave = buildSpaceConfigFromRequest( request, existing, mode );
 
-                function splitCsv(val) {
-                    if (!val)
-                        return [];
-                    return val
-                            .split(",")
-                            .map(s => s.trim())
-                            .filter(Boolean);
-                }
+          if ( toSave.getKey() == null || !toSave.getKey().matches( "[A-Za-z0-9_-]{1,64}" ) ) {
+              throw new IllegalArgumentException( "Invalid space key." );
+          }
+          if ( toSave.getName() == null || toSave.getName().isBlank() ) {
+              throw new IllegalArgumentException( "Space display name is required." );
+          }
 
-                function renderPermissionsTable(permsObj) {
-                    const perms = permsObj || {};
-                    permsBody.innerHTML = "";
+          if ( "edit".equalsIgnoreCase( mode ) ) {
+              if ( existing == null ) {
+                  throw new ProviderException( "Cannot update non-existent space: " + toSave.getKey() );
+              }
+              space = provider.upsertSpace( toSave );
+          } else {
+              if ( provider.spaceExists( toSave.getKey() ) ) {
+                  throw new ProviderException( "Space already exists: " + toSave.getKey() );
+              }
+              space = provider.upsertSpace( toSave );
+          }
 
-                    ACTIONS.forEach(action => {
-                        const grant = perms[action] || {};
-                        const tr = document.createElement("tr");
-                        tr.dataset.action = action;
+          // If called via fetch() (ajax/params), return clean JSON status and stop rendering HTML
+          if ( request.getParameter( "params" ) != null ) {
+              response.setContentType( "application/json;charset=UTF-8" );
+              response.setStatus( HttpServletResponse.SC_OK );
+              out.print( "{\"status\":\"ok\",\"key\":\"" + space.getKey()
+                  + "\",\"redirectUrl\":\"" + request.getContextPath() + "/Spaces.jsp\"}" );
+              return;
+          }
 
-                        const actionTd = document.createElement("td");
-                        const badge = document.createElement("span");
-                        badge.className = "action-badge";
-                        badge.textContent = action;
-                        actionTd.appendChild(badge);
-                        tr.appendChild(actionTd);
+          response.sendRedirect( request.getContextPath() + "/Spaces.jsp" );
+          return;
+      } catch ( final Exception ex ) {
+          errorMessage = ex.getMessage();
+          if ( request.getParameter( "params" ) != null ) {
+              response.setContentType( "application/json;charset=UTF-8" );
+              response.setStatus( HttpServletResponse.SC_BAD_REQUEST );
+              final String escaped = errorMessage != null
+                  ? errorMessage.replace( "\\", "\\\\" ).replace( "\"", "\\\"" )
+                  : "Failed to save space.";
+              out.print( "{\"error\":\"" + escaped + "\"}" );
+              return;
+          }
+      }
+  }
 
-                        tr.appendChild(createPermInputCell("perm-roles", joinList(grant.roles), "Authenticated"));
-                        tr.appendChild(createPermInputCell("perm-groups", joinList(grant.groups), "GroupA, GroupB"));
-                        tr.appendChild(createPermInputCell("perm-users", joinList(grant.users), "user1, user2"));
+  if ( space == null && spaceParam != null && !spaceParam.isBlank() && provider != null ) {
+      try {
+          space = provider.getSpace( spaceParam );
+          if ( space != null && ( mode == null || mode.isBlank() ) ) {
+              mode = "edit";
+          }
+      } catch ( final ProviderException ex ) {
+          errorMessage = ex.getMessage();
+      }
+  }
 
-                        permsBody.appendChild(tr);
-                    });
-                }
+  if ( mode == null || mode.isBlank() ) {
+      mode = ( space != null ) ? "edit" : "create";
+  }
 
-                function createPermInputCell(className, value, placeholder) {
-                    const td = document.createElement("td");
-                    const input = document.createElement("input");
-                    input.type = "text";
-                    input.className = className;
-                    input.value = value || "";
-                    input.placeholder = placeholder;
-                    td.appendChild(input);
-                    return td;
-                }
+  request.setAttribute( "spaceAdminMode", mode );
+  request.setAttribute( "spaceConfig", space );
+  request.setAttribute( "spaceAdminError", errorMessage );
+  request.setAttribute( "backToSpacesUrl", request.getContextPath() + "/Spaces.jsp" );
 
-                function addAttributeRow(k = "", v = "") {
-                    const row = document.createElement("div");
-                    row.className = "attr-row";
-                    row.innerHTML = `
-              <input type="text" class="attr-key" placeholder="Attribute key (e.g., theme)" value="\${escapeAttr(k)}" />
-              <input type="text" class="attr-val" placeholder="Value (e.g., dark or true)" value="\${escapeAttr(v)}" />
-              <button type="button" class="btn btn-danger-ghost attr-remove" title="Remove attribute">Remove</button>
-            `;
-                    row.querySelector(".attr-remove").addEventListener("click", () => row.remove());
-                    attrsContainer.appendChild(row);
-                }
-
-                function escapeAttr(str) {
-                    return String(str || "")
-                            .replace(/&/g, "&amp;")
-                            .replace(/"/g, "&quot;")
-                            .replace(/</g, "&lt;")
-                            .replace(/>/g, "&gt;");
-                }
-
-                function parseScalarValue(raw) {
-                    const trimmed = raw.trim();
-                    if (trimmed === "true")
-                        return true;
-                    if (trimmed === "false")
-                        return false;
-                    if (/^-?\d+$/.test(trimmed))
-                        return Number(trimmed);
-                    return raw;
-                }
-
-                function buildPayload() {
-                    const permissions = {};
-                    permsBody.querySelectorAll("tr").forEach(tr => {
-                        const action = tr.dataset.action;
-                        permissions[action] = {
-                            roles: splitCsv(tr.querySelector(".perm-roles").value),
-                            groups: splitCsv(tr.querySelector(".perm-groups").value),
-                            users: splitCsv(tr.querySelector(".perm-users").value)
-                        };
-                    });
-
-                    const attributes = {};
-                    attrsContainer.querySelectorAll(".attr-row").forEach(row => {
-                        const k = row.querySelector(".attr-key").value.trim();
-                        const rawVal = row.querySelector(".attr-val").value;
-                        if (k) {
-                            attributes[k] = parseScalarValue(rawVal);
-                        }
-                    });
-
-                    return {
-                        schemaVersion: Number(document.getElementById("schemaVersion").value || 1),
-                        key: keyInput.value.trim(),
-                        name: nameInput.value.trim(),
-                        description: document.getElementById("description").value.trim(),
-                        defaultPage: document.getElementById("defaultPage").value.trim() || "Main",
-                        defaultLocale: document.getElementById("defaultLocale").value.trim() || null,
-                        archived: document.getElementById("archived").checked,
-                        aclMode: document.getElementById("aclMode").value,
-                        permissions,
-                        attributes
-                    };
-                }
-
-                function showAlert(type, message) {
-                    feedbackAlert.className = "alert alert-" + type;
-                    feedbackAlert.textContent = message;
-                    feedbackAlert.style.display = "block";
-                    feedbackAlert.scrollIntoView({behavior: "smooth", block: "nearest"});
-                }
-
-                document.getElementById("addAttributeBtn").addEventListener("click", () => addAttributeRow("", ""));
-
-                // Hydrate initial state
-                renderPermissionsTable(initialConfig && initialConfig.permissions);
-                if (initialConfig && initialConfig.attributes) {
-                    Object.entries(initialConfig.attributes).forEach(([k, v]) => {
-                        addAttributeRow(k, v == null ? "" : String(v));
-                    });
-                }
-
-                document.getElementById("spaceConfigForm").addEventListener("submit", async (e) => {
-                    e.preventDefault();
-                    feedbackAlert.style.display = "none";
-
-                    const key = keyInput.value.trim();
-                    const name = nameInput.value.trim();
-
-                    if (!name) {
-                        showAlert("error", "Display name is required.");
-                        nameInput.focus();
-                        return;
-                    }
-                    if (!/^[A-Za-z0-9_-]{1,64}$/.test(key)) {
-                        showAlert("error", "Space key must be 1–64 characters using letters, numbers, hyphens, or underscores.");
-                        keyInput.focus();
-                        return;
-                    }
-
-                    const payload = buildPayload();
-
-                    try {
-                        const resp = await fetch(e.target.action, {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                                "X-Space-Mode": modeInput.value
-                            },
-                            body: JSON.stringify(payload)
-                        });
-
-                        if (!resp.ok) {
-                            const errText = await resp.text();
-                            throw new Error(errText || ("Request failed with status " + resp.status));
-                        }
-
-                        const data = await resp.json().catch(() => ({}));
-                        showAlert("success", data.message || (isEdit ? "Space updated." : "Space created."));
-
-                        if (!isEdit && data.redirectUrl) {
-                            window.location.assign(data.redirectUrl);
-                        }
-                    } catch (err) {
-                        showAlert("error", err.message || "Failed to save space configuration.");
-                    }
-                });
-            })();
-        </script>
-    </body>
-</html>
+  final String contentPage = wiki.getManager( TemplateManager.class )
+      .findJSP( pageContext, wikiContext.getTemplate(), "SpaceAdminTemplate.jsp" );
+%>
+<wiki:Include page="<%=contentPage%>" />

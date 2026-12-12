@@ -25,6 +25,7 @@ import java.util.Properties;
 import org.apache.commons.io.FileUtils;
 import org.apache.wiki.api.core.Engine;
 import org.apache.wiki.api.exceptions.ProviderException;
+import org.apache.wiki.providers.AbstractFileProvider;
 import org.apache.wiki.providers.VersioningFileProvider;
 import tools.jackson.databind.ObjectMapper;
 
@@ -41,7 +42,7 @@ public class FileSystemSpaceConfigProvider implements SpaceConfigProvider {
 
     @Override
     public void initialize(Engine engine, Properties props) throws ProviderException {
-        storageDir = new File(props.getProperty(PROP_SPACES_DIR), props.getProperty(VersioningFileProvider.PAGEDIR) + "/spaces");
+        storageDir = new File(props.getProperty(PROP_SPACES_DIR), props.getProperty(AbstractFileProvider.PROP_PAGEDIR) + "/spaces");
 
         if (!storageDir.exists()) {
             if (!storageDir.mkdirs()) {
@@ -61,8 +62,8 @@ public class FileSystemSpaceConfigProvider implements SpaceConfigProvider {
 
         File[] files = storageDir.listFiles();
         for (File f : files) {
-            if (!f.isDirectory() && f.getName().toLowerCase().endsWith(".json")) {
-                keys.add(f.getName().toUpperCase().replace(".json", ""));
+            if (!f.isDirectory() && f.getName().endsWith(".json")) {
+                keys.add(f.getName().replace(".json", ""));
             }
         }
         return keys;
@@ -109,14 +110,14 @@ public class FileSystemSpaceConfigProvider implements SpaceConfigProvider {
         }
         
         space.setUpdatedAt(Instant.now());
-        File target = new File(storageDir, space.getKey().toUpperCase() + ".json");
+        File target = new File(storageDir, space.getKey()+ ".json");
         mapper.writeValue(target, space);
         return space;
     }
 
     @Override
     public void deleteSpace(String spaceKey) throws ProviderException {
-        File target = new File(storageDir, spaceKey.toUpperCase() + ".json");
+        File target = new File(storageDir, spaceKey + ".json");
         if (target.exists()) {
             try {
                 FileUtils.deleteDirectory(target);
