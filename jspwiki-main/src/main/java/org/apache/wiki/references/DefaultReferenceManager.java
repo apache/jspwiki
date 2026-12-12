@@ -58,6 +58,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
+import org.apache.wiki.api.providers.WLR;
 
 /*
   BUGS
@@ -218,7 +219,7 @@ public class DefaultReferenceManager extends BasePageFilter implements Reference
             for( final Page page : pages ) {
                 if( !( page instanceof Attachment ) ) {
                     // Refresh with the latest copy
-                    final Page wp = m_engine.getManager( PageManager.class ).getPage( page.getName() );
+                    final Page wp = m_engine.getManager( PageManager.class ).getPage( page.toLocator());
 
                     if( wp.getLastModified() == null ) {
                         LOG.fatal( "Provider returns null lastModified.  Please submit a bug report." );
@@ -520,7 +521,8 @@ public class DefaultReferenceManager extends BasePageFilter implements Reference
      */
     @Override
     public void pageRemoved( final Page page ) {
-        pageRemoved( page.getName() );
+        if (page!=null)
+            pageRemoved( page.getName() );
     }
 
     private void pageRemoved( final String pageName ) {
@@ -944,6 +946,11 @@ public class DefaultReferenceManager extends BasePageFilter implements Reference
                 pageRemoved( pageName );
             }
         }
+    }
+
+    @Override
+    public Collection<String> findRefersTo(WLR locator) {
+        return m_unmutableRefersTo.get( getFinalPageName( locator.getPageName() ) );
     }
 
 }

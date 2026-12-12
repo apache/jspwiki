@@ -41,7 +41,7 @@ import java.util.List;
  * @deprecated use {@link org.apache.wiki.api.providers.PageProvider} instead
  * @see org.apache.wiki.api.providers.PageProvider
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface WikiPageProvider extends WikiProvider {
 
     /**
