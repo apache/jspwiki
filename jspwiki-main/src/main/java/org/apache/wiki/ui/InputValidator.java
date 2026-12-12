@@ -48,9 +48,11 @@ public final class InputValidator {
      * Used when checking against IDs such as a full name when saving groups.
      * @since 2.4.82
      */
-    static final Pattern ID_PATTERN     = Pattern.compile( "[\\x00\\r\\n\\x0f\"'<>;&\\xff{}]" );
+    // \x00-\x1f and \x7f cover every C0 control character, not just the few that used to be listed individually;
+    // escapeXml11() encodes the others as numeric character references that are themselves illegal in an XML 1.0 document.
+    static final Pattern ID_PATTERN     = Pattern.compile( "[\\x00-\\x1f\\x7f\"'<>;&\\xff{}]" );
     static final Pattern EMAIL_PATTERN  = Pattern.compile( "^[0-9a-zA-Z-_.+]+@([0-9a-zA-Z-_]+\\.)+[a-zA-Z]+$" );
-    static final Pattern UNSAFE_PATTERN = Pattern.compile( "[\\x00\\r\\n\\x0f\"':<>\\[\\];#&@\\xff{}$%\\\\]" );
+    static final Pattern UNSAFE_PATTERN = Pattern.compile( "[\\x00-\\x1f\\x7f\"':<>\\[\\];#&@\\xff{}$%\\\\]" );
 
     private final String m_form;
     private final Session m_session;
