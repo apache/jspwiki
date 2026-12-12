@@ -48,6 +48,9 @@ import java.security.Permission;
 import java.security.Principal;
 import java.util.HashMap;
 import java.util.PropertyPermission;
+import org.apache.wiki.api.exceptions.ProviderException;
+import org.apache.wiki.api.providers.WLR;
+import org.apache.wiki.spaces.SpaceConfigProvider;
 
 /**
  *  <p>Provides state information throughout the processing of a page.  A WikiContext is born when the JSP pages that are the main entry
@@ -214,11 +217,29 @@ public class WikiContext implements Context, Command {
 
         // If page not supplied, default to front page to avoid NPEs
         if( m_page == null ) {
-            m_page = ( WikiPage )m_engine.getManager( PageManager.class ).getPage( m_engine.getFrontPage() );
+            m_page = ( WikiPage )m_engine.getManager( PageManager.class ).getPage( 
+                    new WLR(m_engine.getFrontPage()).setSpace(WLR.GLOAL_SPACE) );
 
             // Front page does not exist?
             if( m_page == null ) {
-                m_page = ( WikiPage )Wiki.contents().page( m_engine, m_engine.getFrontPage() );
+                m_page = ( WikiPage )Wiki.contents().page( m_engine, 
+                        new WLR(m_engine.getFrontPage()).setSpace(WLR.GLOAL_SPACE) );
+            }
+        }
+        if (request != null) {
+            String rawSpace = request.getParameter("space");
+            String spaceKey = (rawSpace != null && !rawSpace.isBlank()) ? rawSpace.trim() : null;
+            if (spaceKey == null) {
+                m_page.setSpace(WLR.GLOAL_SPACE);
+            } else {
+                try {
+                    //first check to ensure that the space exists...
+                    if (m_engine.getManager(SpaceConfigProvider.class).spaceExists(spaceKey)) {
+                        m_page.setSpace(spaceKey);
+                    }
+                } catch (ProviderException ex) {
+                    LOG.debug(ex.getMessage(), ex);
+                }
             }
         }
 
@@ -365,7 +386,7 @@ public class WikiContext implements Context, Command {
             return;
         }
         try {
-            final String text = m_engine.getManager( PageManager.class ).getPureText( m_page.getName(), m_page.getVersion() );
+            final String text = m_engine.getManager( PageManager.class ).getPureText( m_page.toLocator() );
             m_engine.getManager( RenderingManager.class ).getParser( this, text ).parse();
         } catch( final Exception e ) {
             LOG.debug( "Unable to parse {} for its metadata", m_page, e );
