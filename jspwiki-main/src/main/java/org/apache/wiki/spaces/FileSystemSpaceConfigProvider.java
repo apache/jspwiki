@@ -81,21 +81,51 @@ public class FileSystemSpaceConfigProvider implements SpaceConfigProvider {
     }
 
     @Override
-    public List<SpaceConfig> listSpaces(boolean includeArchived) throws ProviderException {
+    public List<SpaceConfig> listSpaces(SpaceQuery query) throws ProviderException {
         List<SpaceConfig> spaces = new ArrayList<>();
         Collection<String> keys = getSpaceKeys();
+        int offset = query.getOffset();
         for (String key : keys) {
             File target = new File(storageDir, key + ".json");
             SpaceConfig cfg = mapper.readValue(target, SpaceConfig.class);
-            if (includeArchived && cfg.isArchived()) {
-                spaces.add(cfg);
-            } else if (includeArchived && !cfg.isArchived()) {
+
+            boolean keep = false;
+            if (query.isIncludeArchived() && cfg.isArchived()) {
+                keep = true;
+            } else if (query.isIncludeArchived() && !cfg.isArchived()) {
                 //do nothing
-            } else if (!includeArchived && cfg.isArchived()) {
+            } else if (!query.isIncludeArchived() && cfg.isArchived()) {
                 //do nothing
             } else {
                 //!includeArchived and !cfg.isArchived
-                spaces.add(cfg);
+                keep = true;
+            }
+            if (query.getKeyword() != null) {
+                boolean match = false;
+                if (cfg.getKey().equalsIgnoreCase(query.getKeyword())) {
+                    match = true;
+                }
+                if (cfg.getName().toLowerCase().contains(query.getKeyword().toLowerCase())) {
+                    match = true;
+                }
+                if (cfg.getDescription().toLowerCase().contains(query.getKeyword().toLowerCase())) {
+                    match = true;
+                }
+                if (match) {
+                    keep = keep && true;
+                } else {
+                    keep = false;
+                }
+            }
+            if (keep) {
+                if (offset > 0) {
+                    offset--;
+                } else {
+                    spaces.add(cfg);
+                }
+            }
+            if (spaces.size() == query.getLimit()) {
+                break;
             }
         }
         return spaces;
@@ -108,9 +138,9 @@ public class FileSystemSpaceConfigProvider implements SpaceConfigProvider {
             space.setCreatedAt(existing.getCreatedAt());
             space.setCreatedBy(existing.getCreatedBy());
         }
-        
+
         space.setUpdatedAt(Instant.now());
-        File target = new File(storageDir, space.getKey()+ ".json");
+        File target = new File(storageDir, space.getKey() + ".json");
         mapper.writeValue(target, space);
         return space;
     }

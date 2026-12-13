@@ -42,7 +42,7 @@ public interface SpaceConfigProvider extends Initializable {
 
     SpaceConfig getSpace(String spaceKey) throws ProviderException;
 
-    List<SpaceConfig> listSpaces(boolean includeArchived) throws ProviderException;
+    List<SpaceConfig> listSpaces(SpaceQuery query) throws ProviderException;
 
     /**
      * writes the space config to disk after validating it. caller should be
