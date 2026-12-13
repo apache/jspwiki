@@ -292,6 +292,7 @@ public class WeblogPlugin implements Plugin, ParserStagePlugin {
         //
         final Context entryCtx = context.clone();
         entryCtx.setPage( entry );
+        entryCtx.setRealPage( entry );
 
         String html = engine.getManager( RenderingManager.class ).getHTML( entryCtx, engine.getManager( PageManager.class ).getPage( entry.getName() ) );
 
