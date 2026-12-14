@@ -27,12 +27,14 @@ import org.apache.wiki.api.core.Session;
 import org.apache.wiki.api.exceptions.NoRequiredPropertyException;
 import org.apache.wiki.api.exceptions.WikiException;
 import org.apache.wiki.auth.AuthenticationManager;
+import org.apache.wiki.auth.AuthorizationManager;
 import org.apache.wiki.auth.Authorizer;
 import org.apache.wiki.auth.GroupPrincipal;
 import org.apache.wiki.auth.NoSuchPrincipalException;
 import org.apache.wiki.auth.UserManager;
 import org.apache.wiki.auth.WikiPrincipal;
 import org.apache.wiki.auth.WikiSecurityException;
+import org.apache.wiki.auth.permissions.GroupPermission;
 import org.apache.wiki.auth.user.UserProfile;
 import org.apache.wiki.event.WikiEvent;
 import org.apache.wiki.event.WikiEventListener;
@@ -303,11 +305,20 @@ public class DefaultGroupManager implements GroupManager, Authorizer, WikiEventL
     /** {@inheritDoc} */
     @Override
     public void setGroup( final Session session, final Group group ) throws WikiSecurityException {
-        // TODO: check for appropriate permissions
-
-        // If group already exists, delete it; fire GROUP_REMOVE event
         final Group oldGroup = m_groups.get( group.getPrincipal() );
+
+        // Overwriting an existing group requires edit rights on that specific group. This is what
+        // the policy grants to AllPermission holders and to a group's own members; anyone else,
+        // including a session that reached here via a confused request context, is rejected here
+        // regardless of what permission the caller thought it had already checked.
         if( oldGroup != null ) {
+            final AuthorizationManager authMgr = m_engine.getManager( AuthorizationManager.class );
+            final GroupPermission editPermission = new GroupPermission( m_engine.getApplicationName() + ":" + group.getName(), GroupPermission.EDIT_ACTION );
+            if( !authMgr.checkPermission( session, editPermission ) ) {
+                throw new WikiSecurityException( "You do not have permission to edit the group " + group.getName() );
+            }
+
+            // Delete the previous version; fire GROUP_REMOVE event
             fireEvent( WikiSecurityEvent.GROUP_REMOVE, oldGroup );
             m_groups.remove( oldGroup.getPrincipal() );
         }
