@@ -182,7 +182,8 @@ public interface GroupManager extends Initializable, Authorizer, WikiEventListen
      *
      * @param session the wiki session, which may not be <code>null</code>
      * @param group the Group, which may not be <code>null</code>
-     * @throws WikiSecurityException if the Group cannot be saved by the back-end
+     * @throws WikiSecurityException if the Group cannot be saved by the back-end, or if a Group with the same name already
+     *                               exists and <code>session</code> does not hold edit rights on it
      */
     void setGroup( final Session session, final Group group ) throws WikiSecurityException;
 
