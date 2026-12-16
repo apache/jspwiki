@@ -17,6 +17,12 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+**2026-12-03 Arturo Bernal (abernal AT apache DOT org)**
+
+* _2.12.7-git-01_
+
+* Backport of [JSPWIKI-1368](https://issues.apache.org/jira/browse/JSPWIKI-1368): the portable module unpacks the war and copies the wikis when the package is built, so `mvn test` no longer fails on it
+
 **2026-11-20 Arturo Bernal (abernal AT apache DOT org)**
 
 * _2.12.6-git-03_
