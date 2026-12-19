@@ -88,6 +88,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import org.apache.wiki.auth.SecurityVerificationUtility;
 import org.apache.wiki.api.core.Context;
+import org.apache.wiki.api.providers.WLR;
 import org.apache.wiki.security.AuditLogger;
 import org.apache.wiki.spaces.FileSystemSpaceConfigProvider;
 import org.apache.wiki.spaces.SpaceConfigProvider;
@@ -1033,6 +1034,15 @@ public class WikiEngine implements Engine {
     @SuppressWarnings( "unchecked" )
     public < T > T removeAttribute( final String key ) {
         return ( T )m_attributes.remove( key );
+    }
+
+    @Override
+    public String getURL(String context, WLR pageName, String params) {
+        if( pageName == null ) {
+            pageName = new WLR(getFrontPage());
+        }
+        final URLConstructor urlConstructor = getManager( URLConstructor.class );
+        return urlConstructor.makeURL( context, pageName, params );
     }
 
 }

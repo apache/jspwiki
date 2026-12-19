@@ -38,6 +38,10 @@ public class WLR {
         return r;
     }
 
+    public static WLR of(String name) {
+        return new WLR(name);
+    }
+
     @Override
     public String toString() {
         return "WLR{" + "pageName=" + pageName + ", version=" + version + ", space=" + space + '}';

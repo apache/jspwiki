@@ -28,6 +28,7 @@ import org.apache.wiki.util.TextUtil;
 
 import java.nio.charset.Charset;
 import java.util.Properties;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -126,18 +127,7 @@ public class DefaultURLConstructor implements URLConstructor {
      */
     @Override
     public String makeURL( final String context, final String name, String parameters ) {
-        if( parameters != null && !parameters.isEmpty() ) {
-            if( context.equals( ContextEnum.PAGE_ATTACH.getRequestContext() ) ) {
-                parameters = "?" + parameters;
-            } else if( context.equals( ContextEnum.PAGE_NONE.getRequestContext() ) ) {
-                parameters = name.indexOf( '?' ) != -1 ? "&amp;" : "?" + parameters;
-            } else {
-                parameters = "&amp;" + parameters;
-            }
-        } else {
-            parameters = "";
-        }
-        return makeURL( context, name ) + parameters;
+        return makeURL( context, WLR.of( name ), parameters );
     }
 
     /**
@@ -166,4 +156,57 @@ public class DefaultURLConstructor implements URLConstructor {
         return "Wiki.jsp";
     }
 
+    @Override
+    public String makeURL(String context, WLR locator, String parameters) {
+        if ( locator == null ) {
+            return buildUrlWithParams( context, null, null, parameters );
+        }
+
+        // Adjust accessor names if WLR uses getters (e.g. getPage() / getSpace())
+        final String page = locator.getPageName();
+        final String space = locator.getSpace();
+
+        return buildUrlWithParams( context, page, space, parameters );
+    }
+    private String buildUrlWithParams( final String context,
+                                     final String name,
+                                     final String space,
+                                     final String parameters ) {
+        String url = makeURL( context, name );
+
+        final StringBuilder query = new StringBuilder();
+        if ( space != null && !space.isBlank() && !isGlobalSpace( space ) ) {
+            query.append( "space=" ).append( encodeQueryValue( space ) );
+        }
+        if ( parameters != null && !parameters.isEmpty() ) {
+            if ( query.length() > 0 ) {
+                query.append( "&amp;" );
+            }
+            query.append( parameters );
+        }
+
+        if ( query.length() == 0 ) {
+            return url;
+        }
+
+        final String separator;
+        if ( context.equals( ContextEnum.PAGE_ATTACH.getRequestContext() ) ) {
+            separator = url.contains( "?" ) ? "&amp;" : "?";
+        } else if ( context.equals( ContextEnum.PAGE_NONE.getRequestContext() ) ) {
+            separator = ( name != null && name.indexOf( '?' ) != -1 ) ? "&amp;" : "?";
+        } else {
+            separator = url.contains( "?" ) ? "&amp;" : "?";
+        }
+
+        return url + separator + query;
+    }
+
+    private boolean isGlobalSpace( final String space ) {
+        // Match your WLR global/default constant if you have one, e.g. "global".equalsIgnoreCase( space )
+        return "global".equalsIgnoreCase( space );
+    }
+
+    private String encodeQueryValue( final String value ) {
+        return TextUtil.urlEncode( value.trim(), "UTF-8" );
+    }
 }

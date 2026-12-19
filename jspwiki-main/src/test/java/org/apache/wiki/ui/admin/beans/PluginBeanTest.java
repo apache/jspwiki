@@ -68,6 +68,7 @@ public class PluginBeanTest {
                 + "<tr><td>SamplePlugin</td><td>samplealias</td><td>Janne Jalkanen</td><td></td></tr>"
                 + "<tr><td>SamplePlugin2</td><td>samplealias2</td><td>Janne Jalkanen</td><td></td></tr>"
                 + "<tr><td>Search</td><td></td><td>ASF</td><td></td></tr>"
+                + "<tr><td>SpaceDirectoryPlugin</td><td></td><td>ASF</td><td></td></tr>"
                 + "<tr><td>TableOfContents</td><td></td><td>ASF</td><td></td></tr>"
                 + "<tr><td>UndefinedPagesPlugin</td><td></td><td>ASF</td><td></td></tr>"
                 + "<tr><td>UnusedPagesPlugin</td><td></td><td>ASF</td><td></td></tr>"

@@ -24,6 +24,7 @@ import org.apache.wiki.util.TextUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.charset.Charset;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -44,7 +45,19 @@ public interface URLConstructor extends Initializable {
      *  @param parameters An URL parameter string (these must be URL-encoded, and separated with &amp;amp;)
      *  @return An URL pointing to the resource.  Must never return null - throw an InternalWikiException  if something goes wrong.
      */
+    @Deprecated
     String makeURL( String context, String name, String parameters );
+    
+     /**
+     *  Constructs the URL with a bunch of parameters.
+     *
+     *  @param context The request context (@see WikiContext) that you want the URL for
+     *  @param locator The page name (or in case of WikiContext.NONE, the auxiliary JSP page
+     *              or resource you want to point at).  This must be URL encoded.  Null is NOT safe.
+     *  @param parameters An URL parameter string (these must be URL-encoded, and separated with &amp;amp;)
+     *  @return An URL pointing to the resource.  Must never return null - throw an InternalWikiException  if something goes wrong.
+     */
+    String makeURL( String context, WLR locator, String parameters );
 
     /**
      *  Should parse the "page" parameter from the actual request. This is essentially the reverse of makeURL() - whenever

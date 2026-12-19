@@ -31,6 +31,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.apache.wiki.WikiContext;
 import org.apache.wiki.spaces.PermissionGrant;
+import org.apache.wiki.spaces.SpaceQuery;
 
 /**
  * Renders a directory of wiki spaces from {@link SpaceConfigProvider}.
@@ -76,7 +77,9 @@ public class SpaceDirectoryPlugin implements Plugin {
         final boolean showAdminLinks = Boolean.parseBoolean(params.getOrDefault(PARAM_SHOW_ADMIN_LINKS, "true"));
         final List< SpaceConfig> spaces;
         try {
-            spaces = new ArrayList<>(provider.listSpaces(includeArchived));
+            SpaceQuery query = new SpaceQuery();
+            query.setIncludeArchived(includeArchived);
+            spaces = new ArrayList<>(provider.listSpaces(query));
         } catch (final ProviderException e) {
             throw new PluginException("Failed to load spaces: " + e.getMessage(), e);
         }

@@ -21,6 +21,7 @@ package org.apache.wiki.tags;
 import java.io.IOException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  *  Root class for different internal wiki links.  Cannot be used directly,
@@ -44,7 +45,9 @@ public abstract class WikiLinkTag extends WikiTagBase {
     public static final int   ANCHOR = 0;
     public static final int   URL    = 1;
 
+    @Deprecated
     protected String m_pageName;
+    protected WLR locator;
     protected int    m_format = ANCHOR;
     protected String m_template;
 
@@ -56,16 +59,26 @@ public abstract class WikiLinkTag extends WikiTagBase {
         m_pageName = m_template = null;
         m_format = ANCHOR;
     }
-    
+    @Deprecated
     public void setPage(final String page )
     {
         m_pageName = page;
     }
 
+    @Deprecated
     public String getPage()
     {
         return m_pageName;
     }
+    public void setPageLocator(final WLR page )
+    {
+        locator = page;
+    }
+    
+    public WLR getPageLocator()
+    {
+        return locator;
+    } 
 
 
     public String getTemplate()

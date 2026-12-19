@@ -42,6 +42,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Properties;
 import java.util.ServiceLoader;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -230,7 +231,19 @@ public interface Engine {
      *  @param params List of parameters. May be null, if no parameters.
      *  @return An URL (absolute or relative).
      */
+    @Deprecated
     String getURL( String context, String pageName, String params );
+    
+     /**
+     *  Returns an URL if a WikiContext is not available.
+     *
+     *  @param context The WikiContext (VIEW, EDIT, etc...)
+     *  @param pageName Name of the page, as usual
+     *  @param params List of parameters. May be null, if no parameters.
+     *  @return An URL (absolute or relative).
+     *  @since 4.0.0
+     */
+    String getURL( String context, WLR pageName, String params );
 
     /**
      *  Returns the default front page, if no page is used.

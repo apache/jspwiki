@@ -21,6 +21,7 @@ package org.apache.wiki.api.core;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.jsp.PageContext;
 import java.security.Principal;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -238,10 +239,22 @@ public interface Context extends Cloneable, Command {
      *  @param page The WikiPage to which to link
      *  @return A URL to the page.
      */
+    @Deprecated
     default String getURL( final String context, final String page ) {
         return getURL( context, page, null );
     }
 
+    /**
+     *  Creates a URL for the given request context.
+     *
+     *  @param context e.g. WikiContext.EDIT
+     *  @param page The WikiPage to which to link
+     *  @return A URL to the page.
+     *  @since 4.0.0
+     */
+    default String getURL( final String context, final WLR page ) {
+        return getURL( context, page, null );
+    }
     /**
      *  Returns a URL from a page. It this Context instance was constructed with an actual HttpServletRequest, we will attempt to
      *  construct the URL using HttpUtil, which preserves the HTTPS portion if it was used.
@@ -252,7 +265,22 @@ public interface Context extends Cloneable, Command {
      *
      *  @return A URL to the given context and page.
      */
+    @Deprecated
     default String getURL( final String context, final String page, final String params ) {
+        // FIXME: is rather slow
+        return getEngine().getURL( context, page, params );
+    }
+    /**
+     *  Returns a URL from a page. It this Context instance was constructed with an actual HttpServletRequest, we will attempt to
+     *  construct the URL using HttpUtil, which preserves the HTTPS portion if it was used.
+     *
+     *  @param context The request context (e.g. WikiContext.UPLOAD)
+     *  @param page The WikiPage to which to link
+     *  @param params A list of parameters, separated with "&amp;"
+     *  @since 4.0.0
+     *  @return A URL to the given context and page.
+     */
+    default String getURL( final String context, final WLR page, final String params ) {
         // FIXME: is rather slow
         return getEngine().getURL( context, page, params );
     }

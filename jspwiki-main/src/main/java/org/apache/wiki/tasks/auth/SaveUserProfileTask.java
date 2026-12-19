@@ -36,6 +36,7 @@ import org.apache.wiki.workflow.WorkflowManager;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.AddressException;
 import java.util.Locale;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -78,7 +79,7 @@ public class SaveUserProfileTask extends Task {
                 final String subject = i18n.get( InternationalizationManager.DEF_TEMPLATE, m_loc,
                                                  "notification.createUserProfile.accept.subject", app );
 
-                String loginUrl = context.getEngine().getURL( ContextEnum.WIKI_LOGIN.getRequestContext(), null, null );
+                String loginUrl = context.getEngine().getURL( ContextEnum.WIKI_LOGIN.getRequestContext(), (WLR)null, null );
 
                 // Build the emailed link from configuration (jspwiki.baseURL), never from request
                 // headers (Host / X-Forwarded-*), which are attacker-controlled.

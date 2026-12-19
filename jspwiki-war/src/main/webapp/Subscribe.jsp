@@ -17,6 +17,7 @@
     under the License.
 --%>
 
+<%@page import="org.apache.wiki.api.providers.WLR"%>
 <%@page import="org.apache.wiki.api.core.Context" %>
 <%@page import="org.apache.wiki.api.core.ContextEnum" %>
 <%@page import="org.apache.wiki.api.core.Engine" %>
@@ -54,7 +55,7 @@
       // not a user of the wiki user database, so there is no profile to keep the subscription in
   }
   if( email == null || email.trim().isEmpty() ) {
-      response.sendRedirect( wiki.getURL( ContextEnum.WIKI_PREFS.getRequestContext(), null, null ) + "?tab=profile&subscribe=email" );
+      response.sendRedirect( wiki.getURL( ContextEnum.WIKI_PREFS.getRequestContext(),(WLR)null, null ) + "?tab=profile&subscribe=email" );
       return;
   }
 
