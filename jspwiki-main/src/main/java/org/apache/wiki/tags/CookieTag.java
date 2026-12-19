@@ -428,7 +428,15 @@ public class CookieTag
             }
         }
 
-        return new Cookie( cname, null );
+        Cookie c = new Cookie( cname, null );
+        if ("true".equalsIgnoreCase(
+                WikiEngine.getInstance(pageContext.getServletConfig()).
+                        getWikiProperties().
+                        getProperty("jspwiki.securecookie", "false"))) {
+            c.setHttpOnly(true);
+            c.setSecure(true);
+        }
+        return c;
     }
 
 }

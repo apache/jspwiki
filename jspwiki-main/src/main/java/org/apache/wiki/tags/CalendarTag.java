@@ -132,7 +132,7 @@ public class CalendarTag extends WikiTagBase {
      *  Sets whether or not the pageFormat contains a page index at the end.
 	 *  This is the case for the WeblogPlugin.
      *
-     *  @param addindex Whether a page index should be appended to the pageFormat
+     *  @param addIndex Whether a page index should be appended to the pageFormat
      *
      *  @see org.apache.wiki.plugin.WeblogPlugin
      */
