@@ -38,6 +38,8 @@ import org.apache.wiki.auth.AuthenticationManager;
 import org.apache.wiki.auth.SessionMonitor;
 import org.apache.wiki.auth.Users;
 import org.apache.wiki.auth.WikiSecurityException;
+import org.apache.wiki.auth.authorize.XMLGroupDatabase;
+import org.apache.wiki.auth.user.XMLUserDatabase;
 import org.apache.wiki.event.WikiPageEvent;
 import org.apache.wiki.pages.PageManager;
 import org.apache.wiki.providers.AbstractFileProvider;
@@ -51,14 +53,19 @@ import org.apache.wiki.util.TextUtil;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.apache.commons.io.FileUtils;
+
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
+import java.io.UncheckedIOException;
 import java.util.AbstractMap;
 import java.util.Map;
 import java.util.Properties;
+import java.util.UUID;
 
 /**
  *  Simple test engine that always assumes pages are found.
@@ -243,7 +250,29 @@ public class TestEngine extends WikiEngine {
         // constructor, see http://stackoverflow.com/a/2004900
         final Properties propCopy = new Properties();
         propCopy.putAll( combinedProperties );
+        isolateUserAndGroupDatabases( propCopy );
         return propCopy;
+    }
+
+    // jspwiki-custom.properties points every test at the same physical userdatabase.xml/groupdatabase.xml,
+    // and tests run with one thread per core (see jspwiki-main/pom.xml); XMLUserDatabase and XMLGroupDatabase
+    // each guard their file with a SHA-256 check that trips when a concurrent TestEngine rewrites it mid-check.
+    // Give every caller its own copy instead.
+    private static void isolateUserAndGroupDatabases( final Properties props ) {
+        props.setProperty( XMLUserDatabase.PROP_USERDATABASE, uniqueCopyOf( "userdatabase.xml" ).getAbsolutePath() );
+        props.setProperty( XMLGroupDatabase.PROP_DATABASE, uniqueCopyOf( "groupdatabase.xml" ).getAbsolutePath() );
+    }
+
+    // Read from the classpath, not a relative src/test/resources path: this class is reused, via jspwiki-main's
+    // test-jar, by other modules whose working directory has no such path of its own.
+    private static File uniqueCopyOf( final String resourceName ) {
+        final File target = new File( "target/" + UUID.randomUUID() + "-" + resourceName );
+        try( final InputStream in = TestEngine.class.getResourceAsStream( "/" + resourceName ) ) {
+            FileUtils.copyToFile( in, target );
+        } catch( final IOException e ) {
+            throw new UncheckedIOException( e );
+        }
+        return target;
     }
 
     public static Properties getTestProperties( final String customPropFile ) {
