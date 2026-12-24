@@ -430,6 +430,19 @@ public class TestEngine extends WikiEngine {
         getManager( PageManager.class ).saveText( context, content );
     }
 
+    public void saveTextAsAuthor( final String pageName, final String content, final String author ) throws WikiException {
+        // Build new request and associate our admin session
+        final MockHttpServletRequest request = newHttpRequest();
+        final Session wikiSession = SessionMonitor.getInstance( this ).find( request.getSession() );
+        this.getManager( AuthenticationManager.class ).login( wikiSession, request, Users.ADMIN, Users.ADMIN_PASS );
+
+        // Create page and wiki context, with an attacker-chosen author (asserted name or account full name)
+        final Page page = Wiki.contents().page( this, pageName );
+        page.setAuthor( author );
+        final Context context = Wiki.context().create( this, request, page );
+        getManager( PageManager.class ).saveText( context, content );
+    }
+
     /**
      * Some pages may produce some i18n text, so we enforce english locale in order to
      * be able to compare properly to assertion texts.
