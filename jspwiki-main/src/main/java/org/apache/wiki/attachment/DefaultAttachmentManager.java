@@ -45,6 +45,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Properties;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -206,6 +207,27 @@ public class DefaultAttachmentManager implements AttachmentManager {
         }
 
         name = name.toLowerCase();
+        if( name.indexOf( '.' ) == -1 ) {
+            return true;  // force download on attachments without extension or type indication
+        }
+
+        for( final String forceDownloadPattern : m_forceDownloadPatterns ) {
+            if( ( name.endsWith( forceDownloadPattern ) && !forceDownloadPattern.isEmpty() ) || "*".equals( forceDownloadPattern ) ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+    
+     /** {@inheritDoc} */
+    @Override
+    public boolean forceDownload( WLR locator ) {
+        if( locator == null || locator.getPageName()==null || locator.getPageName().isEmpty() ) {
+            return false;
+        }
+
+        String name = locator.getPageName().toLowerCase();
         if( name.indexOf( '.' ) == -1 ) {
             return true;  // force download on attachments without extension or type indication
         }

@@ -22,6 +22,7 @@ import org.apache.wiki.api.core.ContextEnum;
 
 import jakarta.servlet.jsp.JspWriter;
 import java.io.IOException;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -41,17 +42,16 @@ public class UploadLinkTag extends WikiLinkTag {
 
     @Override
     public final int doWikiStartTag() throws IOException {
-        String pageName = m_pageName;
-        if( m_pageName == null ) {
-            if( m_wikiContext.getPage() != null ) {
-                pageName = m_wikiContext.getPage().getName();
-            } else {
-                return SKIP_BODY;
-            }
+        WLR locator = null;
+        if( m_wikiContext.getPage() != null ) {
+            locator = m_wikiContext.getPage().toLocator();
+        } else {
+            return SKIP_BODY;
         }
 
+
         final JspWriter out = pageContext.getOut();
-        final String url = m_wikiContext.getURL( ContextEnum.PAGE_UPLOAD.getRequestContext(), pageName );
+        final String url = m_wikiContext.getURL( ContextEnum.PAGE_UPLOAD.getRequestContext(), locator );
         switch( m_format ) {
         case ANCHOR:
             out.print( "<a target=\"_new\" class=\"uploadlink\" href=\"" + url + "\">" );

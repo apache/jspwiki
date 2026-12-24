@@ -17,6 +17,7 @@
     under the License.
 --%>
 
+<%@page import="org.apache.wiki.api.providers.WLR"%>
 <%@ page import="org.apache.wiki.i18n.InternationalizationManager" %>
 <%@ page import="org.apache.logging.log4j.Logger" %>
 <%@ page import="org.apache.logging.log4j.LogManager" %>
@@ -85,6 +86,9 @@
     String link    = TextUtil.replaceEntities( findParam( pageContext, "link") );
     String spamhash = findParam( pageContext, SpamFilter.getHashFieldName(request) );
     String captcha = (String)session.getAttribute("captcha");
+    WLR locator =new WLR(pagereq);
+    if (!WLR.GLOAL_SPACE.equals(space))
+        locator.setSpace(space);
     boolean isWeblog = "true".equalsIgnoreCase(request.getParameter( WeblogPlugin.ATTR_ISWEBLOG) );
     
     if ( !wikiSession.isAuthenticated() && wikiSession.isAnonymous() && author != null ) {
@@ -100,7 +104,7 @@
     }
 
     Page wikipage = wikiContext.getPage();
-    Page latestversion = wiki.getManager( PageManager.class ).getPage( pagereq );
+    Page latestversion = wiki.getManager( PageManager.class ).getPage( locator );
     if (isWeblog) {
         //this happens at the intial page load when redirected from the NewBlogEntry.jsp page
         session.setAttribute(wikipage.getName() + "-" + WeblogPlugin.ATTR_ISWEBLOG, true);
@@ -127,7 +131,7 @@
             response.sendRedirect( "/error/Forbidden.html" );
             return;
         }
-        log.info("Saving page "+pagereq+". User="+user+", host="+HttpUtil.getRemoteAddress(request) );
+        log.info("Saving page "+locator+". User="+user+", host="+HttpUtil.getRemoteAddress(request) );
 
         //
         //  Check for session expiry
@@ -150,7 +154,7 @@
             log.info("Page changed, warning user.");
 
             session.setAttribute( EditorManager.REQ_EDITEDTEXT, EditorManager.getEditedText(pageContext) );
-            response.sendRedirect( wiki.getURL( ContextEnum.PAGE_CONFLICT.getRequestContext(), pagereq, null ) );
+            response.sendRedirect( wiki.getURL( ContextEnum.PAGE_CONFLICT.getRequestContext(), locator, null ) );
             return;
         }
 
@@ -241,7 +245,7 @@
             }
         }
 
-        response.sendRedirect(wikiContext.getViewURL(pagereq));
+        response.sendRedirect(wikiContext.getViewURL(locator));
         return;
     } else if( preview != null ) {
         log.debug("Previewing "+pagereq);
@@ -254,7 +258,7 @@
         }
 
         session.setAttribute("changenote", changenote != null ? changenote : "" );
-        response.sendRedirect( wiki.getURL( ContextEnum.PAGE_PREVIEW.getRequestContext(), pagereq, null ) );
+        response.sendRedirect( wiki.getURL( ContextEnum.PAGE_PREVIEW.getRequestContext(), locator, null ) );
         return;
     } else if( cancel != null ) {
         log.debug("Cancelled editing "+pagereq);
@@ -267,13 +271,13 @@
             wiki.getManager( PageManager.class ).unlockPage( lock );
             session.removeAttribute( "lock-"+pagereq );
         }
-        response.sendRedirect( wikiContext.getViewURL(pagereq) );
+        response.sendRedirect( wikiContext.getViewURL(locator) );
         return;
     }
 
     session.removeAttribute( EditorManager.REQ_EDITEDTEXT );
 
-    log.info("Editing page "+pagereq+". User="+user+", host="+HttpUtil.getRemoteAddress(request) );
+    log.info("Editing page "+locator+". User="+user+", host="+HttpUtil.getRemoteAddress(request) );
 
 
     //

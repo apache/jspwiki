@@ -152,7 +152,7 @@ public class PageEventFilter extends BasePageFilter {
      */
     protected final void fireEvent( final int type, final Context context ) {
         if( WikiEventManager.isListening(this ) && WikiPageEvent.isValidType( type ) ) {
-            final WikiPageEvent event = new WikiPageEvent( context.getEngine(), type, context.getPage().getName() );
+            final WikiPageEvent event = new WikiPageEvent( context.getEngine(), type, context.getPage().toLocator().toCacheName() );
             EventUtil.applyFrom(event, context);
             WikiEventManager.fireEvent(this, event );
         }

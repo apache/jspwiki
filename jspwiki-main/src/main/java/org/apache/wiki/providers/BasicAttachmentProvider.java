@@ -452,7 +452,7 @@ public class BasicAttachmentProvider implements AttachmentProvider {
      */
     @Override
     public Attachment getAttachmentInfo( final Page page, final String name, int version ) throws ProviderException {
-        final Attachment att = new org.apache.wiki.attachment.Attachment( m_engine, page.getName(), name );
+        final Attachment att = new org.apache.wiki.attachment.Attachment( m_engine, page.toLocator(), name );
         final File dir = findAttachmentDir( att );
         if( !dir.exists() ) {
             // LOG.debug("Attachment dir not found - thus no attachment can exist.");

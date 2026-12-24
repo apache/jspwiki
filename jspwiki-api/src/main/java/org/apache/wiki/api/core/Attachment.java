@@ -18,6 +18,8 @@
  */
 package org.apache.wiki.api.core;
 
+import org.apache.wiki.api.providers.WLR;
+
 /**
  *  Describes an attachment.  Attachments are actually derivatives of a WikiPage, since they do actually have a WikiName as well.
  */
@@ -42,7 +44,15 @@ public interface Attachment extends Page {
      *  
      *  @return String depicting the parent of the attachment.
      */
+    @Deprecated
     String getParentName();
+    
+    /**
+     *  Returns the name of the parent of this Attachment, i.e. the page which contains this attachment.
+     *  @since 4.0.0
+     *  @return String depicting the parent of the attachment.
+     */
+    WLR getParentPage();
 
     /**
      *  Returns true, if this attachment can be cached by the user agent.  By default attachments are cacheable.

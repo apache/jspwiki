@@ -31,6 +31,7 @@ import org.apache.wiki.parser.MarkupParser;
 import org.apache.wiki.parser.WikiDocument;
 
 import java.io.IOException;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -143,7 +144,9 @@ public interface RenderingManager extends RenderApi, WikiEventListener, Internal
      *  @param version Version number to fetch
      *  @return HTML-rendered page text.
      */
+    @Deprecated
     String getHTML( String pagename, int version );
+     String getHTML( WLR locator );
 
     /**
      *   Convenience method for rendering, using the default parser and renderer.  Note that you can't use this method

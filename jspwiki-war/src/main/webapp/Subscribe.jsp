@@ -39,7 +39,7 @@
       response.sendRedirect( "error/Forbidden.html" );
       return;
   }
-  final String pageName = wikiContext.getPage().getName();
+  final WLR pageName = wikiContext.getPage().toLocator();
   if( !wiki.getManager( PageManager.class ).pageExists( pageName ) ) {
       response.sendRedirect( "error/Forbidden.html" );
       return;
@@ -61,9 +61,9 @@
 
   final SubscriptionManager subscriptions = wiki.getManager( SubscriptionManager.class );
   if( "unsubscribe".equals( request.getParameter( "action" ) ) ) {
-      subscriptions.unsubscribe( loginName, pageName );
+      subscriptions.unsubscribe( loginName, pageName.toCacheName() );
   } else {
-      subscriptions.subscribe( loginName, pageName );
+      subscriptions.subscribe( loginName, pageName.toCacheName() );
   }
   response.sendRedirect( wikiContext.getViewURL( pageName ) );
 %>

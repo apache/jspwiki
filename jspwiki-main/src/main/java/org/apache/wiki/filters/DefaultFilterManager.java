@@ -341,7 +341,7 @@ public class DefaultFilterManager extends BaseModuleManager implements FilterMan
             WikiEventManager.fireEvent(
                     this, 
                     EventUtil.applyFrom( 
-                            new WikiPageEvent( m_engine, type, context.getPage().getName()),
+                            new WikiPageEvent( m_engine, type, context.getPage().toLocator().toCacheName()),
                             context) );
         }
     }

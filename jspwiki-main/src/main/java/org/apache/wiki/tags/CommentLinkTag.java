@@ -24,6 +24,7 @@ import org.apache.wiki.api.core.Page;
 
 import jakarta.servlet.jsp.JspWriter;
 import java.io.IOException;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -47,32 +48,29 @@ public class CommentLinkTag
     @Override
     public final int doWikiStartTag() throws IOException {
         final Page page;
-        final String pageName;
         
         //  Determine the page and the link.
-        if( m_pageName == null ) {
-            page = m_wikiContext.getPage();
-            if( page == null ) {
-                // You can't call this on the page itself anyways.
-                return SKIP_BODY;
-            }
-            pageName = page.getName();
-        } else {
-            pageName = m_pageName;
+        WLR locator = null;
+        page = m_wikiContext.getPage();
+        if( page == null ) {
+            // You can't call this on the page itself anyways.
+            return SKIP_BODY;
         }
+        locator = page.toLocator();
+
 
         //  Finally, print out the correct link, according to what user commanded.
         final JspWriter out = pageContext.getOut();
         switch( m_format ) {
-        case ANCHOR: out.print( "<a href=\"" + getCommentURL( pageName ) + "\">" ); break;
-        case URL: out.print( getCommentURL( pageName ) ); break;
+        case ANCHOR: out.print( "<a href=\"" + getCommentURL( locator ) + "\">" ); break;
+        case URL: out.print( getCommentURL( locator ) ); break;
         default: throw new InternalWikiException( "Impossible format " + m_format );
         }
 
         return EVAL_BODY_INCLUDE;
     }
 
-    private String getCommentURL( final String pageName ) {
+    private String getCommentURL( final WLR pageName ) {
         return m_wikiContext.getURL( ContextEnum.PAGE_COMMENT.getRequestContext(), pageName );
     }
 

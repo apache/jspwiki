@@ -22,6 +22,7 @@ import org.apache.wiki.api.core.Attachment;
 import org.apache.wiki.api.core.Page;
 
 import java.io.IOException;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  *  Writes a link to a parent of a Wiki page.
@@ -44,17 +45,20 @@ public class LinkToParentTag extends LinkToTag {
 
         //  We just simply set the page to be our parent page and call the superclass.
         if( p instanceof Attachment ) {
-            setPage( ((Attachment)p).getParentName() );
+            setPageLocator(((Attachment)p).getParentPage());
+            //setPage( ((Attachment)p).getParentName() );
         } else {
-            final String name = p.getName();
-            final int entrystart = name.indexOf( "_blogentry_" );
+            final WLR page = p.toLocator();
+            final int entrystart = page.getPageName().indexOf( "_blogentry_" );
             if( entrystart != -1 ) {
-                setPage( name.substring( 0, entrystart ) );
+                page.setPageName(page.getPageName().substring( 0, entrystart ) );
+                setPageLocator(page);
             }
 
-            final int commentstart = name.indexOf( "_comments_" );
+            final int commentstart = page.getPageName().indexOf( "_comments_" );
             if( commentstart != -1 ) {
-                setPage( name.substring( 0, commentstart ) );
+                page.setPageName(page.getPageName().substring( 0, commentstart ) );
+                setPageLocator(page);
             }
         }
 

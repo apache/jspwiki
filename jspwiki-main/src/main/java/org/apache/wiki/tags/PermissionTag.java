@@ -131,7 +131,7 @@ public class PermissionTag extends WikiTagBase {
             //  Edit tag also checks that we're not trying to edit an old version: they cannot be edited.
             //
             if( EDIT.equals(permission) ) {
-                final Page latest = m_wikiContext.getEngine().getManager( PageManager.class ).getPage( page.getName() );
+                final Page latest = m_wikiContext.getEngine().getManager( PageManager.class ).getPage( page.toLocator());
                 if( page.getVersion() != WikiProvider.LATEST_VERSION && latest.getVersion() != page.getVersion() ) {
                     return false;
                 }

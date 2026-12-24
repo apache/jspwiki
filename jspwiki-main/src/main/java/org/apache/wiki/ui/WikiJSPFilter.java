@@ -45,6 +45,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.UnsupportedEncodingException;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -307,9 +308,16 @@ public class WikiJSPFilter extends WikiServletFilter {
      * @param type       the event type to be fired
      * @param pagename   the wiki page name as a String
      */
+    @Deprecated
     protected final void fireEvent( final int type, final String pagename ) {
         if( WikiEventManager.isListening( m_engine ) ) {
             WikiEventManager.fireEvent( m_engine, new WikiPageEvent( m_engine, type, pagename ));
+        }
+    }
+    
+    protected final void fireEvent( final int type, final WLR pagename ) {
+        if( WikiEventManager.isListening( m_engine ) ) {
+            WikiEventManager.fireEvent( m_engine, new WikiPageEvent( m_engine, type, pagename.toCacheName() ));
         }
     }
 

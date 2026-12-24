@@ -216,6 +216,8 @@ public interface Context extends Cloneable, Command {
      *  @return A URL to the page.  This honours the current absolute/relative setting.
      */
     String getViewURL( String WikiPage );
+    
+    String getViewURL( WLR WikiPage );
 
     /**
      *  Figure out to which WikiPage we are really going to.  Considers special WikiPage names from the jspwiki.properties, and possible aliases.

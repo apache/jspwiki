@@ -40,7 +40,21 @@ public class ContentsDSL {
      * @param fileName   The file name for the attachment.
      * @return new {@link Attachment} instance.
      */
+    @Deprecated
     public Attachment attachment( final Engine engine, final String parentPage, final String fileName ) {
+        return contentsSPI.attachment( engine, parentPage, fileName );
+    }
+    
+     /**
+     * Creates a new {@link Attachment}. The final name of the attachment will be a synthesis of the parent page name and the file name.
+     *
+     * @param engine     The Engine which is hosting this attachment.
+     * @param parentPage The page which will contain this attachment.
+     * @param fileName   The file name for the attachment.
+     * @return new {@link Attachment} instance.
+     * @aince 4.0.0
+     */
+    public Attachment attachment( final Engine engine, final WLR parentPage, final String fileName ) {
         return contentsSPI.attachment( engine, parentPage, fileName );
     }
 

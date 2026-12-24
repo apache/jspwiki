@@ -1009,10 +1009,18 @@ public class WikiEngine implements Engine {
      * Fires a WikiPageEvent to all registered listeners.
      *
      * @param type  the event type
+     * @param pageName
      */
+    @Deprecated
     protected final void firePageEvent( final int type, final String pageName ) {
         if( WikiEventManager.isListening(this ) ) {
             WikiEventManager.fireEvent(this,new WikiPageEvent(this, type, pageName ));
+        }
+    }
+    
+    protected final void firePageEvent( final int type, final WLR pageName ) {
+        if( WikiEventManager.isListening(this ) ) {
+            WikiEventManager.fireEvent(this,new WikiPageEvent(this, type, pageName.toCacheName() ));
         }
     }
 

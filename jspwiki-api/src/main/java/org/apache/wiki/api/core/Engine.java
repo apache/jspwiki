@@ -231,7 +231,6 @@ public interface Engine {
      *  @param params List of parameters. May be null, if no parameters.
      *  @return An URL (absolute or relative).
      */
-    @Deprecated
     String getURL( String context, String pageName, String params );
     
      /**
@@ -385,6 +384,7 @@ public interface Engine {
      *  @throws ProviderException If something goes wrong in the backend.
      */
     String getFinalPageName( String page ) throws ProviderException;
+    
 
     /**
      *  Turns a WikiName into something that can be called through using an URL.

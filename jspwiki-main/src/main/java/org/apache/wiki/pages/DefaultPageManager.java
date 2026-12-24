@@ -550,7 +550,7 @@ public class DefaultPageManager implements PageManager {
 
     @Override
     public String getText(WLR locator) {
-         final String result = getPureText( locator );
+        final String result = getPureText( locator );
         return TextUtil.replaceEntities( result );
     }
 
@@ -559,7 +559,8 @@ public class DefaultPageManager implements PageManager {
          try {
             Page p = getPageInfo( locator );
             if( p == null ) {
-                p = m_engine.getManager( AttachmentManager.class ).getAttachmentInfo( locator.getPageName(), locator.getVersion() );
+                //this might be wrong...
+                p = m_engine.getManager( AttachmentManager.class ).getAttachmentInfo( locator.toCacheName() );
             }
 
             return p;
@@ -720,6 +721,7 @@ public class DefaultPageManager implements PageManager {
      * @param pagename the wiki page name as a String
      * @see org.apache.wiki.event.WikiPageEvent
      */
+    @Deprecated
     protected final void fireEvent( final int type, final String pagename ) {
         if( WikiEventManager.isListening( this ) ) {
             WikiEventManager.fireEvent( this, new WikiPageEvent( m_engine, type, pagename ) );

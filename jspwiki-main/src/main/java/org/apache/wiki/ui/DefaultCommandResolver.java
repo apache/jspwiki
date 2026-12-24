@@ -38,6 +38,9 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
+import org.apache.wiki.api.providers.WLR;
+import org.apache.wiki.spaces.SpaceConfig;
+import org.apache.wiki.spaces.SpaceConfigProvider;
 
 
 /**
@@ -121,7 +124,7 @@ public class DefaultCommandResolver implements CommandResolver {
         Command command = null;
 
         // Determine the name of the page (which may be null)
-        String pageName = extractPageFromParameter( defaultContext, request );
+        WLR pageName = extractLocatorFromParameter(defaultContext, request );
 
         // Can we find a special-page command matching the extracted page?
         if ( pageName != null ) {
@@ -140,10 +143,25 @@ public class DefaultCommandResolver implements CommandResolver {
                 }
             }
         }
-
+        String space = WLR.GLOAL_SPACE;
+        String frontPage =  m_engine.getFrontPage();
+        final String spaceMaybe = request.getParameter("space");
+        if (spaceMaybe!=null) {
+            try {
+                if (m_engine.getManager(SpaceConfigProvider.class).spaceExists(spaceMaybe)) {
+                    space = spaceMaybe;
+                    SpaceConfig space1 = m_engine.getManager(SpaceConfigProvider.class).getSpace(space);
+                    frontPage = space1.getDefaultPage();
+                }
+            } catch (ProviderException ex) {
+                LOG.warn(ex.getMessage(), ex);
+            }
+        }
         // For PageCommand.VIEW, default to front page if a page wasn't supplied
         if( PageCommand.VIEW.equals( command ) && pageName == null ) {
-            pageName = m_engine.getFrontPage();
+            pageName = new WLR();
+            pageName.setPageName(frontPage);
+            pageName.setSpace(space);
         }
 
         // These next blocks handle targeting requirements
@@ -151,7 +169,7 @@ public class DefaultCommandResolver implements CommandResolver {
         // If we were passed a page parameter, try to resolve it
         if ( command instanceof PageCommand && pageName != null ) {
             // If there's a matching WikiPage, "wrap" the command
-            final Page page = resolvePage( request, pageName );
+            final Page page = resolvePage( request, pageName.getPageName() );
             return command.targetedCommand( page );
         }
 
@@ -308,11 +326,22 @@ public class DefaultCommandResolver implements CommandResolver {
                 // it here so that the admin does not get tons of mail.
             }
         }
-
-        Page wikipage = m_engine.getManager( PageManager.class ).getPage( page, version );
+        WLR locator = new WLR(page, version);
+        final String space = request.getParameter("space");
+        if (space!=null) {
+            try {
+                if (m_engine.getManager(SpaceConfigProvider.class).spaceExists(space)) {
+                    locator.setSpace(space);
+                }
+            } catch (ProviderException ex) {
+                LOG.warn(ex.getMessage(), ex);
+            }
+        }
+        Page wikipage = m_engine.getManager( PageManager.class ).getPage( locator );
         if ( wikipage == null ) {
             page = MarkupParser.cleanLink( page );
-            wikipage = Wiki.contents().page( m_engine, page );
+            locator.setPageName(page);
+            wikipage = Wiki.contents().page( m_engine, locator );
         }
         return wikipage;
     }
@@ -325,11 +354,97 @@ public class DefaultCommandResolver implements CommandResolver {
      * @throws ProviderException if the underlyng page provider that locates pages
      * throws an exception
      */
+    @Deprecated
     protected boolean simplePageExists( final String page ) throws ProviderException {
         if ( m_specialPages.containsKey( page ) ) {
             return true;
         }
         return m_engine.getManager( PageManager.class ).pageExists( page );
     }
+    
+    protected boolean simplePageExists( final WLR page ) throws ProviderException {
+        if ( m_specialPages.containsKey( page.getPageName() ) ) {
+            return true;
+        }
+        return m_engine.getManager( PageManager.class ).pageExists( page );
+    }
+
+    @Override
+    public WLR getFinalPageLocator(String page, String space, String... args) throws ProviderException {
+       
+        WLR locator = new WLR(page).setSpace(space);
+        boolean isThere = simplePageExists( locator );
+        String  finalName = page;
+
+        if ( !isThere && m_matchEnglishPlurals ) {
+            if ( page.endsWith( "s" ) ) {
+                finalName = page.substring( 0, page.length() - 1 );
+            } else {
+                finalName += "s";
+            }
+            locator.setPageName(finalName);
+            isThere = simplePageExists( locator );
+        }
+
+        if( !isThere ) {
+            finalName = MarkupParser.wikifyLink( page );
+            locator.setPageName(finalName);
+            isThere = simplePageExists(locator);
+
+            if( !isThere && m_matchEnglishPlurals ) {
+                if( finalName.endsWith( "s" ) ) {
+                    finalName = finalName.substring( 0, finalName.length() - 1 );
+                } else {
+                    finalName += "s";
+                }
+                 locator.setPageName(finalName);
+                isThere = simplePageExists( locator );
+            }
+        }
+
+        return isThere ? locator : null;
+    }
+
+    @Override
+    public WLR extractLocatorFromParameter(String requestContext, HttpServletRequest request) {
+        // Extract the page name from the URL directly
+        try {
+            String page = m_engine.getManager( URLConstructor.class ).parsePage( requestContext, request, m_engine.getContentEncoding() );
+            if ( page != null ) {
+                 WLR locator = new WLR(page);
+                String space = request.getParameter("space");
+                if (space!=null) {
+                    try {
+                        //verify it exists first.
+                        //TODO might need a permissions check
+                        if (m_engine.getManager(SpaceConfigProvider.class).spaceExists(space)) {
+                            locator.setSpace(request.getParameter("space"));
+                        }
+                    } catch (ProviderException ex) {
+                        LOG.warn(ex.getMessage(), ex);
+                    }
+                }
+                try {
+                    // Look for singular/plural variants; if one not found, take the one the user supplied
+                    final WLR finalPage = getFinalPageLocator(page, space, null);
+                    if ( finalPage != null ) {
+                        locator = finalPage;
+                    }
+                } catch( final ProviderException e ) {
+                    LOG.debug(e.getMessage(), e);
+                }
+               
+                
+                return locator;
+            }
+        } catch( final IOException e ) {
+            LOG.error( "Unable to create context", e );
+            throw new InternalWikiException( "Big internal booboo, please check logs." , e );
+        }
+
+        // Didn't resolve; return null
+        return null;
+    }
+
 
 }

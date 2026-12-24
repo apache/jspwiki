@@ -25,6 +25,10 @@ import org.apache.wiki.pages.PageManager;
 
 import jakarta.servlet.jsp.JspWriter;
 import java.io.IOException;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.apache.wiki.api.exceptions.ProviderException;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  *  Writes a link to the Wiki PageInfo.  Body of the link becomes the actual text.
@@ -40,7 +44,7 @@ import java.io.IOException;
  */
 // FIXME: Refactor together with LinkToTag and EditLinkTag.
 public class PageInfoLinkTag extends WikiLinkTag {
-
+    private static final Logger LOG = LogManager.getLogger( PageInfoLinkTag.class );
     private static final long serialVersionUID = 0L;
     public String m_title = "";
     public String m_accesskey = "";
@@ -57,26 +61,29 @@ public class PageInfoLinkTag extends WikiLinkTag {
     
     @Override public final int doWikiStartTag() throws IOException {
         final Engine engine = m_wikiContext.getEngine();
-        String     pageName = m_pageName;
-
-        if( m_pageName == null ) {
-            final Page p = m_wikiContext.getPage();
-            if( p != null ) {
-                pageName = p.getName();
-            } else {
-                return SKIP_BODY;
-            }
+        WLR locator = null;
+        
+        final Page p = m_wikiContext.getPage();
+        if( p != null ) {
+            locator = p.toLocator();
+        } else {
+            return SKIP_BODY;
         }
 
-        if( engine.getManager( PageManager.class ).wikiPageExists(pageName) ) {
-            final JspWriter out = pageContext.getOut();
-            final String url = m_wikiContext.getURL( ContextEnum.PAGE_INFO.getRequestContext(), pageName );
 
-            switch( m_format ) {
-              case ANCHOR: out.print("<a class=\"pageinfo\" href=\""+url+"\" accesskey=\"" + m_accesskey + "\" title=\"" + m_title + "\">"); break;
-              case URL: out.print( url ); break;
+        try {
+            if( engine.getManager( PageManager.class ).wikiPageExists(locator) ) {
+                final JspWriter out = pageContext.getOut();
+                final String url = m_wikiContext.getURL( ContextEnum.PAGE_INFO.getRequestContext(), locator );
+                
+                switch( m_format ) {
+                    case ANCHOR: out.print("<a class=\"pageinfo\" href=\""+url+"\" accesskey=\"" + m_accesskey + "\" title=\"" + m_title + "\">"); break;
+                    case URL: out.print( url ); break;
+                }
+                return EVAL_BODY_INCLUDE;
             }
-            return EVAL_BODY_INCLUDE;
+        } catch (ProviderException ex) {
+            LOG.warn(ex.getMessage(), ex);
         }
         return SKIP_BODY;
     }

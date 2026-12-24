@@ -37,7 +37,19 @@ public interface ContentsSPI {
      * @param fileName   The file name for the attachment.
      * @return new {@link Attachment} instance.
      */
+    @Deprecated
     Attachment attachment( Engine engine, String parentPage, String fileName );
+    
+    /**
+     * Creates a new {@link Attachment}. The final name of the attachment will be a synthesis of the parent page name and the file name.
+     *
+     * @param engine     The Engine which is hosting this attachment.
+     * @param parentPage The page which will contain this attachment.
+     * @param fileName   The file name for the attachment.
+     * @return new {@link Attachment} instance.
+     * @since 4.0.0
+     */
+    Attachment attachment( Engine engine, WLR parentPage, String fileName );
 
     /**
      * Creates a {@link Page} instance.

@@ -26,6 +26,12 @@ public class WLR {
      * i.e. the default space.
      */
     public static final String GLOAL_SPACE = "global";
+    
+    public WLR copy() {
+        WLR r = new WLR(pageName, version);
+        r.setSpace(space);
+        return r;
+    }
 
     public static WLR fromCacheName(String referredPageName) {
         WLR r = new WLR();

@@ -79,6 +79,8 @@
 
 </ul>
 
+  <%-- TODO insert a space inidicator here --%>
+
 <ul class="nav nav-pills pull-right">
 
     <c:set var="page">

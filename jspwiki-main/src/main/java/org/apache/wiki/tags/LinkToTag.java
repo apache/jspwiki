@@ -25,6 +25,7 @@ import org.apache.wiki.attachment.AttachmentManager;
 
 import jakarta.servlet.jsp.JspWriter;
 import java.io.IOException;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -73,20 +74,19 @@ public class LinkToTag extends WikiLinkTag {
 
     @Override
     public int doWikiStartTag() throws IOException {
-        String pageName = m_pageName;
         boolean isattachment = false;
+        WLR locator = null;
+        
+        final Page p = m_wikiContext.getPage();
 
-        if( m_pageName == null ) {
-            final Page p = m_wikiContext.getPage();
+        if( p != null ) {
+            locator = p.toLocator();
 
-            if( p != null ) {
-                pageName = p.getName();
-
-                isattachment = p instanceof Attachment;
-            } else {
-                return SKIP_BODY;
-            }
+            isattachment = p instanceof Attachment;
+        } else {
+            return SKIP_BODY;
         }
+
 
         final JspWriter out = pageContext.getOut();
         final String url;
@@ -94,10 +94,10 @@ public class LinkToTag extends WikiLinkTag {
         String forceDownload = "";
 
         if( isattachment ) {
-            url = m_wikiContext.getURL( ContextEnum.PAGE_ATTACH.getRequestContext(), pageName, ( getVersion() != null ) ? "version=" + getVersion() : null );
+            url = m_wikiContext.getURL( ContextEnum.PAGE_ATTACH.getRequestContext(), locator, ( getVersion() != null ) ? "version=" + getVersion() : null );
             linkclass = "attachment";
 
-            if( m_wikiContext.getEngine().getManager( AttachmentManager.class ).forceDownload( pageName ) ) {
+            if( m_wikiContext.getEngine().getManager( AttachmentManager.class ).forceDownload( locator ) ) {
                 forceDownload = "download ";
             }
 
@@ -110,7 +110,7 @@ public class LinkToTag extends WikiLinkTag {
                 params.append( params.length() > 0 ? "&amp;" : "" ).append( "skin=" ).append( getTemplate() );
             }
 
-            url = m_wikiContext.getURL( ContextEnum.PAGE_VIEW.getRequestContext(), pageName, params.toString() );
+            url = m_wikiContext.getURL( ContextEnum.PAGE_VIEW.getRequestContext(), locator, params.toString() );
             linkclass = "wikipage";
         }
 

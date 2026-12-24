@@ -49,7 +49,8 @@ public class WikiTest {
         // verify SPIs are initialized and can be invoked
         Assertions.assertNull( Wiki.acls().acl() );
         Assertions.assertNull( Wiki.acls().entry() );
-        Assertions.assertNull( Wiki.contents().attachment( null, null, null ) );
+        Assertions.assertNull( Wiki.contents().attachment( null, (String)null, null ) );
+        Assertions.assertNull( Wiki.contents().attachment( null, (WLR)null, null ) );
         Assertions.assertNull( Wiki.contents().page( null, (String)null ) );
         Assertions.assertNull( Wiki.contents().page( null, (WLR)null ) );
         Assertions.assertNull( Wiki.context().create( null, null ) );

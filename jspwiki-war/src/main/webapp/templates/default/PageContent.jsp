@@ -36,7 +36,7 @@
 
   <wiki:PageType type="attachment">
     <div><%-- insert the actual attachement, image, etc... --%>
-      <wiki:Translate>[<%= Context.findContext( pageContext ).getPage().getName() %>]</wiki:Translate>
+      <wiki:Translate>[<%= Context.findContext( pageContext ).getPage().toLocator().toString() %>]</wiki:Translate>
     </div>
   </wiki:PageType>
 

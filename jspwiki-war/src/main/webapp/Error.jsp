@@ -59,14 +59,14 @@
 
     if( exception!=null && exception instanceof jakarta.servlet.jsp.JspException )
     {
-        log.debug("IS JSPEXCEPTION");
+        log.error("IS JSPEXCEPTION");
         realcause = ((jakarta.servlet.jsp.JspException)exception).getCause();
-        log.debug("REALCAUSE="+realcause);
+        log.error("REALCAUSE="+realcause);
     }
 
     if( realcause == null ) realcause = exception;
 
-    log.debug("Error.jsp exception is: ",exception);
+    log.error("Error.jsp exception is: ",exception);
 
 
     wikiContext.getWikiSession().addMessage( msg );

@@ -208,7 +208,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
      *  Reads page properties from the file system.
      */
     private Properties getPageProperties( final WLR page ) throws IOException {
-        //FIXME page.getSpace()) +
+
         File     findOldPageDir = findOldPageDir(page);
         final File propertyFile = new File( findOldPageDir, PROPERTYFILE );
         if( propertyFile.exists() ) {
@@ -638,7 +638,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
             //
             realVersion = (latest >= 0) ? latest : 1;
 
-            p = super.getPageInfo( new WLR(locator.getPageName(), PageProvider.LATEST_VERSION ));
+            p = super.getPageInfo( new WLR(locator.getPageName(), PageProvider.LATEST_VERSION ).setSpace(locator.getSpace()));
 
             if( p != null ) {
                 p.setVersion( realVersion );
@@ -653,7 +653,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
             final File file = new File( dir, locator.getVersion() + FILE_EXT );
             if( file.exists() ) {
-                p = Wiki.contents().page( m_engine, locator.getPageName() );
+                p = Wiki.contents().page( m_engine, locator );
 
                 p.setLastModified( new Date( file.lastModified() ) );
                 p.setVersion( locator.getVersion() );
@@ -700,7 +700,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
             if (realVersion == -1) {
                 // We can let the FileSystemProvider take care of these requests.
-                result.set(super.getPageText(new WLR(locator.getPageName(), PageProvider.LATEST_VERSION)));
+                result.set(super.getPageText(new WLR(locator.getPageName(), PageProvider.LATEST_VERSION).setSpace(locator.getSpace())));
                 return;
             }
 
@@ -733,7 +733,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
             }
 
             // We can let the FileSystemProvider take care of the actual deletion
-            super.deleteVersion( new WLR(locator.getPageName(), PageProvider.LATEST_VERSION ));
+            super.deleteVersion( new WLR(locator.getPageName(), PageProvider.LATEST_VERSION ).setSpace(locator.getSpace()));
 
             //  Copy the old file to the new location
             latest = findLatestVersion( locator );

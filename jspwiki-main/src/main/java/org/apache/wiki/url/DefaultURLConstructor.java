@@ -19,6 +19,7 @@
 package org.apache.wiki.url;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
 import org.apache.commons.lang3.Strings;
 import org.apache.wiki.api.core.Command;
 import org.apache.wiki.api.core.ContextEnum;
@@ -28,7 +29,10 @@ import org.apache.wiki.util.TextUtil;
 
 import java.nio.charset.Charset;
 import java.util.Properties;
+import org.apache.wiki.api.exceptions.ProviderException;
 import org.apache.wiki.api.providers.WLR;
+import org.apache.wiki.spaces.SpaceConfig;
+import org.apache.wiki.spaces.SpaceConfigProvider;
 
 
 /**
@@ -180,7 +184,7 @@ public class DefaultURLConstructor implements URLConstructor {
         }
         if ( parameters != null && !parameters.isEmpty() ) {
             if ( query.length() > 0 ) {
-                query.append( "&amp;" );
+                query.append( "&" );
             }
             query.append( parameters );
         }
@@ -198,7 +202,7 @@ public class DefaultURLConstructor implements URLConstructor {
             separator = url.contains( "?" ) ? "&amp;" : "?";
         }
 
-        return url + separator + query;
+        return url + "&" + query;
     }
 
     private boolean isGlobalSpace( final String space ) {
@@ -208,5 +212,25 @@ public class DefaultURLConstructor implements URLConstructor {
 
     private String encodeQueryValue( final String value ) {
         return TextUtil.urlEncode( value.trim(), "UTF-8" );
+    }
+
+    @Override
+    public WLR parseLocator(String context, HttpServletRequest request, Charset encoding) throws IOException {
+         String pagereq = request.getParameter( "page" );
+        if( context.equals( ContextEnum.PAGE_ATTACH.getRequestContext() ) ) {
+            pagereq = URLConstructor.parsePageFromURL( request, encoding );
+        }
+         String space = WLR.GLOAL_SPACE;
+        final String spaceMaybe = request.getParameter("space");
+        if (spaceMaybe!=null) {
+            try {
+                if (m_engine.getManager(SpaceConfigProvider.class).spaceExists(spaceMaybe)) {
+                    space = spaceMaybe;
+                }
+            } catch (ProviderException ex) {
+            }
+        }
+        WLR locator = new WLR(pagereq).setSpace(space);
+        return locator;
     }
 }

@@ -25,6 +25,7 @@ import java.io.Serializable;
 import java.security.Permission;
 import java.security.PermissionCollection;
 import java.util.Arrays;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  * <p>
@@ -133,9 +134,9 @@ public final class PagePermission extends Permission implements Serializable
     private final String               m_actionString;
 
     private final int                  m_mask;
-
+    @Deprecated
     private final String               m_page;
-
+    private final WLR m_locator;
     private final String               m_wiki;
 
     /** For serialization purposes. */
@@ -151,7 +152,7 @@ public final class PagePermission extends Permission implements Serializable
      */
     private PagePermission( final String actions )
     {
-        this( WILDCARD + WIKI_SEPARATOR + WILDCARD, actions );
+        this( WILDCARD + WIKI_SEPARATOR + WILDCARD, (WLR) null, actions );
     }
 
     /**
@@ -161,9 +162,10 @@ public final class PagePermission extends Permission implements Serializable
      * refers to no wiki in particular, and will never imply any other
      * PagePermission.
      * @param page the wiki page
+     * @param locator
      * @param actions the allowed actions for this page
      */
-    public PagePermission( final String page, final String actions )
+    public PagePermission( final String page, final WLR locator, final String actions )
     {
         super( page );
 
@@ -185,7 +187,7 @@ public final class PagePermission extends Permission implements Serializable
         }
         final int pos = pageName.indexOf( ATTACHMENT_SEPARATOR );
         m_page = ( pos == -1 ) ? pageName : pageName.substring( 0, pos );
-
+        m_locator = locator;
         // Parse actions
         final String[] pageActions = StringUtils.split( actions.toLowerCase(), ACTION_SEPARATOR );
         Arrays.sort( pageActions, String.CASE_INSENSITIVE_ORDER );
@@ -202,7 +204,12 @@ public final class PagePermission extends Permission implements Serializable
         }
         m_actionString = buffer.toString();
     }
+    @Deprecated
+    public PagePermission( final String page, final String actions )
+    {
+        this( page, new WLR(page), actions );
 
+    }
     /**
      * Creates a new PagePermission for a specified page and set of actions.
      *
@@ -210,7 +217,7 @@ public final class PagePermission extends Permission implements Serializable
      * @param actions A set of actions; a comma-separated list of actions.
      */
     public PagePermission( final Page page, final String actions ) {
-        this( page.getWiki() + WIKI_SEPARATOR + page.getName(), actions );
+        this( page.getWiki() + WIKI_SEPARATOR + page.getName(), page.toLocator(), actions );
     }
 
     /**
@@ -225,7 +232,9 @@ public final class PagePermission extends Permission implements Serializable
         }
         final PagePermission p = ( PagePermission )obj;
         return  p.m_mask == m_mask && p.m_page.equals( m_page )
-             && p.m_wiki != null && p.m_wiki.equals( m_wiki );
+             && p.m_wiki != null && p.m_wiki.equals( m_wiki )
+                && p.m_locator!=null && p.m_locator.equals(m_locator);
+                
     }
 
     /**
@@ -245,9 +254,14 @@ public final class PagePermission extends Permission implements Serializable
      * Returns the name of the wiki page represented by this permission.
      * @return the page name
      */
+    @Deprecated
     public String getPage()
     {
         return m_page;
+    }
+    
+    public WLR getLocator(){
+        return m_locator;
     }
 
     /**
@@ -320,7 +334,7 @@ public final class PagePermission extends Permission implements Serializable
         // If this page is "*", the tested permission's
         // page is implied
         final boolean impliedPage = isSubset( m_page, p.m_page );
-
+        //FIXME permissions might be an issue related to spaces..
         return  impliedWiki && impliedPage;
     }
 

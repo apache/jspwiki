@@ -25,6 +25,7 @@ import org.apache.wiki.pages.PageManager;
 
 import jakarta.servlet.jsp.JspWriter;
 import java.io.IOException;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  *  Writes an edit link.  Body of the link becomes the link text.
@@ -45,9 +46,9 @@ public class EditLinkTag extends WikiLinkTag {
 
     private static final long serialVersionUID = 0L;
     
-    public String m_version;
-    public String m_title = "";
-    public String m_accesskey = "";
+    private String m_version;
+    private String m_title = "";
+    private String m_accesskey = "";
     
     @Override
     public void initTag() {
@@ -76,18 +77,20 @@ public class EditLinkTag extends WikiLinkTag {
         Page page = null;
         String versionString = "";
         final String pageName;
-        
+        WLR locator = null;
         //  Determine the page and the link.
-        if( m_pageName == null ) {
+        if( m_wikiContext !=null ) {
             page = m_wikiContext.getPage();
             if( page == null ) {
                 // You can't call this on the page itself anyways.
                 return SKIP_BODY;
             }
-
+            locator = page.toLocator();
             pageName = page.getName();
+
         } else {
             pageName = m_pageName;
+            locator = super.locator;
         }
 
         //
@@ -97,7 +100,7 @@ public class EditLinkTag extends WikiLinkTag {
             if( "this".equalsIgnoreCase( m_version ) ) {
                 if( page == null ) {
                     // No page, so go fetch according to page name.
-                    page = engine.getManager( PageManager.class ).getPage( m_pageName );
+                    page = engine.getManager( PageManager.class ).getPage( locator );
                 }
 
                 if( page != null ) {
@@ -113,12 +116,17 @@ public class EditLinkTag extends WikiLinkTag {
         //
         final JspWriter out = pageContext.getOut();
         switch( m_format ) {
-          case ANCHOR:
-            out.print( "<a href=\"" + m_wikiContext.getURL( ContextEnum.PAGE_EDIT.getRequestContext(), pageName, versionString ) +
-                       "\" accesskey=\"" + m_accesskey + "\" title=\"" + m_title + "\">" );
-            break;
-          case URL:
-            out.print( m_wikiContext.getURL( ContextEnum.PAGE_EDIT.getRequestContext(), pageName, versionString ) );
+            case ANCHOR:
+                if (locator != null) {
+                    out.print("<a href=\"" + m_wikiContext.getURL(ContextEnum.PAGE_EDIT.getRequestContext(), locator, versionString)
+                            + "\" accesskey=\"" + m_accesskey + "\" title=\"" + m_title + "\">");
+                } else {
+                    out.print("<a href=\"" + m_wikiContext.getURL(ContextEnum.PAGE_EDIT.getRequestContext(), pageName, versionString)
+                            + "\" accesskey=\"" + m_accesskey + "\" title=\"" + m_title + "\">");
+                }
+                break;
+            case URL:
+            out.print( m_wikiContext.getURL( ContextEnum.PAGE_EDIT.getRequestContext(), locator, versionString ) );
             break;
         }
 

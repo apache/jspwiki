@@ -18,6 +18,7 @@
  */
 package org.apache.wiki.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.wiki.WikiContext;
@@ -64,6 +65,7 @@ import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.WeakHashMap;
 import java.util.concurrent.locks.ReentrantLock;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -137,9 +139,13 @@ public class DefaultAuthorizationManager implements AuthorizationManager {
         }
 
         // If the page or ACL is null, it's allowed.
-        final String pageName = ((PagePermission)permission).getPage();
-        final Page page = m_engine.getManager( PageManager.class ).getPage( pageName );
-        final Acl acl = ( page == null) ? null : m_engine.getManager( AclManager.class ).getPermissions( page );
+        //final String pageName = ((PagePermission)permission).getPage();
+        WLR locator = ((PagePermission)permission).getLocator();
+        Page page = null;
+        if (locator!=null && locator.getPageName() != null) {
+            page = m_engine.getManager(PageManager.class).getPage(locator);
+        }
+        final Acl acl = (page == null) ? null : m_engine.getManager(AclManager.class ).getPermissions( page );
         if( page == null ||  acl == null || acl.isEmpty() ) {
             fireEvent( WikiSecurityEvent.ACCESS_ALLOWED, user, permission );
             return true;
@@ -203,10 +209,14 @@ public class DefaultAuthorizationManager implements AuthorizationManager {
         }
         return false;
     }
-
     /** {@inheritDoc} */
     @Override
     public boolean hasAccess( final Context context, final HttpServletResponse response, final boolean redirect ) throws IOException {
+        return hasAccess(context, null, response, redirect);
+    }
+    /** {@inheritDoc} */
+    @Override
+    public boolean hasAccess( final Context context,final HttpServletRequest request,  final HttpServletResponse response, final boolean redirect ) throws IOException {
         final boolean allowed = checkPermission( context.getWikiSession(), context.requiredPermission() );
 
         // Stash the wiki context

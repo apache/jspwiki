@@ -612,6 +612,11 @@ public class WikiContext implements Context, Command {
     public String getViewURL( final String page ) {
         return getURL( ContextEnum.PAGE_VIEW.getRequestContext(), page, null );
     }
+    
+    @Override
+    public String getViewURL( final WLR page ) {
+        return getURL( ContextEnum.PAGE_VIEW.getRequestContext(), page, null );
+    }
 
     /**
      *  Creates a URL for the given request context.

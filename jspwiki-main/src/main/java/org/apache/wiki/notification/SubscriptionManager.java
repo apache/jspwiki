@@ -21,6 +21,7 @@ package org.apache.wiki.notification;
 import org.apache.wiki.api.exceptions.WikiException;
 
 import java.util.Set;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  * Keeps track of the pages that users want to be notified about by e-mail when they change.
@@ -61,7 +62,7 @@ public interface SubscriptionManager {
      * @return {@code true} if the user is subscribed to the page, {@code false} otherwise, also for an unknown user.
      */
     boolean isSubscribed( String loginName, String pageName );
-
+    
     /**
      * Returns the names of the pages a user is subscribed to.
      *
@@ -69,5 +70,5 @@ public interface SubscriptionManager {
      * @return an unmodifiable set of page names, empty for an unknown user.
      */
     Set< String > getSubscriptions( String loginName );
-
+    
 }

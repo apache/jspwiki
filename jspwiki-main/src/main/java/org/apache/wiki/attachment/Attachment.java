@@ -21,6 +21,7 @@ package org.apache.wiki.attachment;
 import org.apache.wiki.WikiEngine;
 import org.apache.wiki.WikiPage;
 import org.apache.wiki.api.core.Engine;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -29,7 +30,9 @@ import org.apache.wiki.api.core.Engine;
 public class Attachment extends WikiPage implements org.apache.wiki.api.core.Attachment {
 
     private String m_fileName;
+    @Deprecated
     private final String m_parentName;
+    private final WLR m_parentPage;
     private boolean m_cacheable = true;
 
     /**
@@ -38,10 +41,27 @@ public class Attachment extends WikiPage implements org.apache.wiki.api.core.Att
      * @param engine     The Engine which is hosting this attachment.
      * @param parentPage The page which will contain this attachment.
      * @param fileName   The file name for the attachment.
+     * @since 4.0.0
      */
+    public Attachment( final Engine engine, final WLR parentPage, final String fileName ) {
+        super( engine, parentPage + "/" + fileName );
+        m_parentPage = parentPage;
+        m_parentName = m_parentPage.getPageName();
+        m_fileName = fileName;
+    }
+    
+    /**
+     * Creates a new attachment.  The final name of the attachment will be a synthesis of the parent page name and the file name.
+     *
+     * @param engine     The Engine which is hosting this attachment.
+     * @param parentPage The page which will contain this attachment.
+     * @param fileName   The file name for the attachment.
+     */
+    @Deprecated
     public Attachment( final Engine engine, final String parentPage, final String fileName ) {
         super( engine, parentPage + "/" + fileName );
         m_parentName = parentPage;
+        m_parentPage = new WLR(parentPage);
         m_fileName = fileName;
     }
 
@@ -93,6 +113,7 @@ public class Attachment extends WikiPage implements org.apache.wiki.api.core.Att
      *
      * @return String depicting the parent of the attachment.
      */
+    @Deprecated
     @Override
     public String getParentName() {
         return m_parentName;
@@ -119,6 +140,11 @@ public class Attachment extends WikiPage implements org.apache.wiki.api.core.Att
     @Override
     public void setCacheable(final boolean value ) {
         m_cacheable = value;
+    }
+
+    @Override
+    public WLR getParentPage() {
+        return m_parentPage;
     }
 
 }

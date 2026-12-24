@@ -160,7 +160,7 @@ public interface PageManager extends WikiEventListener {
      *  @see PageManager#getPureText(Page)
      */
     default String getText( final Page page ) {
-        return getText( new WLR(page.getName(), page.getVersion()) );
+        return getText( new WLR(page.getName(), page.getVersion()).setSpace(page.getSpace()) );
     }
 
     /**

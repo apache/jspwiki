@@ -192,7 +192,9 @@ public class WikiAjaxDispatcherServlet extends HttpServlet {
         final Engine e = Wiki.engine().find( req.getSession().getServletContext(), null );
         boolean valid = false;
         if( container != null ) {
-            valid = e.getManager( AuthorizationManager.class ).checkPermission( Wiki.session().find( e, req ), container.permission );
+            
+            valid = e.getManager( AuthorizationManager.class ).checkPermission( 
+                    Wiki.session().find( e, req ), container.permission );
         }
         return valid;
     }

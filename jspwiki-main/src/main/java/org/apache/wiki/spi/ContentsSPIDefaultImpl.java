@@ -56,4 +56,9 @@ public class ContentsSPIDefaultImpl implements ContentsSPI {
     public Page page( final Engine engine, final WLR locator ) {
         return new WikiPage( engine, locator );
     }
+
+    @Override
+    public Attachment attachment(Engine engine, WLR parentPage, String fileName) {
+        return new org.apache.wiki.attachment.Attachment( engine, parentPage, fileName );
+    }
 }

@@ -63,7 +63,7 @@ public class NoSuchPageTag extends WikiTagBase {
             page = engine.getManager( PageManager.class ).getPage( m_pageName );
         }
 
-        if( page != null && engine.getManager( PageManager.class ).wikiPageExists( page.getName(), page.getVersion() ) ) {
+        if( page != null && engine.getManager( PageManager.class ).wikiPageExists(page.toLocator()) ) {
             return SKIP_BODY;
         }
 

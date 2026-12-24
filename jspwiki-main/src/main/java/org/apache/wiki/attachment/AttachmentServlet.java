@@ -69,6 +69,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.fileupload2.core.FileUploadByteCountLimitException;
 import java.util.ResourceBundle;
+import org.apache.wiki.api.providers.WLR;
 import org.apache.wiki.tags.MaxUploadTag;
 
 
@@ -536,6 +537,7 @@ public class AttachmentServlet extends HttpServlet {
             }
             String   wikipage   = null;
             String   changeNote = null;
+            String space=null;
             //FileItem actualFile = null;
             final List<FileItem> fileItems = new ArrayList<>();
 
@@ -549,6 +551,10 @@ public class AttachmentServlet extends HttpServlet {
                         if( x != -1 ) {
                             wikipage = wikipage.substring( 0, x );
                         }
+                        break;
+                    case "space":
+                        space = item.getString( StandardCharsets.UTF_8);
+                        //TODO validate that this space exists
                         break;
                     case "changenote":
                         changeNote = item.getString( StandardCharsets.UTF_8 );
@@ -595,7 +601,7 @@ public class AttachmentServlet extends HttpServlet {
                     final String filename = actualFile.getName();
                     final long   fileSize = actualFile.getSize();
                     try( final InputStream in  = actualFile.getInputStream() ) {
-                        executeUpload( context, in, filename, nextPage, wikipage, changeNote, fileSize );
+                        executeUpload( context, in, filename, nextPage, wikipage, space, changeNote, fileSize );
                     }
                 }
             }
@@ -632,6 +638,7 @@ public class AttachmentServlet extends HttpServlet {
      * @param filename the name of the file to upload
      * @param errorPage the place to which you want to get a redirection
      * @param parentPage the page to which the file should be attached
+     * @param space
      * @param changenote The change note
      * @param contentLength The content length
      * @return <code>true</code> if upload results in the creation of a new page;
@@ -642,7 +649,7 @@ public class AttachmentServlet extends HttpServlet {
      */
     protected boolean executeUpload( final Context context, final InputStream data,
                                      String filename, final String errorPage,
-                                     final String parentPage, final String changenote,
+                                     final String parentPage, final String space, final String changenote,
                                      final long contentLength )
             throws RedirectException, IOException, ProviderException {
         boolean created = false;
@@ -689,7 +696,7 @@ public class AttachmentServlet extends HttpServlet {
         //  same name than some other previous attachment, then that attachment gains a new version.
         Attachment att = mgr.getAttachmentInfo( context.getPage().getName() );
         if( att == null ) {
-            att = new org.apache.wiki.attachment.Attachment( m_engine, parentPage, filename );
+            att = new org.apache.wiki.attachment.Attachment( m_engine, new WLR(parentPage).setSpace(space), filename );
             created = true;
         }
         att.setSize( contentLength );

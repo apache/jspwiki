@@ -16,6 +16,7 @@
     specific language governing permissions and limitations
     under the License.
 --%>
+<%@page import="java.net.URLEncoder"%>
 <%@page import="org.apache.wiki.api.core.ContextEnum"%>
 <%@page import="tools.jackson.databind.node.ObjectNode"%>
 <%@page import="tools.jackson.databind.ObjectMapper"%>
@@ -91,22 +92,22 @@
           config.setSchemaVersion( root.get( "schemaVersion" ).asInt( SpaceConfig.CURRENT_SCHEMA_VERSION ) );
       }
       if ( root.hasNonNull( "key" ) ) {
-          config.setKey( root.get( "key" ).asText().trim() );
+          config.setKey( root.get( "key" ).asString().trim() );
       }
       if ( root.hasNonNull( "name" ) ) {
-          config.setName( root.get( "name" ).asText().trim() );
+          config.setName( root.get( "name" ).asString().trim() );
       }
-      config.setDescription( root.hasNonNull( "description" ) ? root.get( "description" ).asText().trim() : "" );
-      config.setDefaultPage( root.hasNonNull( "defaultPage" ) ? root.get( "defaultPage" ).asText().trim() : "Main" );
+      config.setDescription( root.hasNonNull( "description" ) ? root.get( "description" ).asString().trim() : "" );
+      config.setDefaultPage( root.hasNonNull( "defaultPage" ) ? root.get( "defaultPage" ).asString().trim() : "Main" );
       config.setDefaultLocale(
-          root.hasNonNull( "defaultLocale" ) && !root.get( "defaultLocale" ).asText().isBlank()
-              ? root.get( "defaultLocale" ).asText().trim()
+          root.hasNonNull( "defaultLocale" ) && !root.get( "defaultLocale" ).asString().isBlank()
+              ? root.get( "defaultLocale" ).asString().trim()
               : null
       );
       config.setArchived( root.path( "archived" ).asBoolean( false ) );
 
       if ( root.hasNonNull( "aclMode" ) ) {
-          config.setAclMode( AclMode.valueOf( root.get( "aclMode" ).asText().trim() ) );
+          config.setAclMode( AclMode.valueOf( root.get( "aclMode" ).asString().trim() ) );
       }
 
       final Map< String, PermissionGrant > perms = new LinkedHashMap<>();
@@ -233,8 +234,10 @@
                   + "\",\"redirectUrl\":\"" + request.getContextPath() + "/Spaces.jsp\"}" );
               return;
           }
+          if (space!=null)
+            response.sendRedirect( request.getContextPath() + "/Wiki.jsp?page=" +URLEncoder.encode( space.getDefaultPage()) + "&space=" + URLEncoder.encode(space.getKey()) );
 
-          response.sendRedirect( request.getContextPath() + "/Spaces.jsp" );
+          response.sendRedirect( request.getContextPath() + "/Wiki.jsp" );
           return;
       } catch ( final Exception ex ) {
           errorMessage = ex.getMessage();
@@ -268,7 +271,10 @@
   request.setAttribute( "spaceAdminMode", mode );
   request.setAttribute( "spaceConfig", space );
   request.setAttribute( "spaceAdminError", errorMessage );
-  request.setAttribute( "backToSpacesUrl", request.getContextPath() + "/Spaces.jsp" );
+  if (space!=null)
+      request.setAttribute( "backToSpacesUrl", request.getContextPath() +  "/Wiki.jsp?page=" +URLEncoder.encode( space.getDefaultPage()) + "&space=" + URLEncoder.encode(space.getKey())  );
+  else   
+      request.setAttribute( "backToSpacesUrl", request.getContextPath() +  "/SpaceAdmin.jsp");
 
   final String contentPage = wiki.getManager( TemplateManager.class )
       .findJSP( pageContext, wikiContext.getTemplate(), "SpaceAdminTemplate.jsp" );

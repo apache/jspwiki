@@ -34,6 +34,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.Collection;
 import java.util.List;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -164,6 +165,8 @@ public interface AttachmentManager {
      *  @since 2.11.0 M4
     */
     boolean forceDownload( String name );
+    
+    boolean forceDownload( WLR locator );
 
     /**
      *  Finds a (real) attachment from the repository as an {@link InputStream}.

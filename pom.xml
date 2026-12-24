@@ -584,6 +584,8 @@
             <source>${jdk.version}</source>
             <target>${jdk.version}</target>
             <release>${jdk.version}</release>
+            <showDeprecation>true</showDeprecation>
+            <showWarnings>true</showWarnings>
             <compilerArgs>
               <arg>-Xlint:deprecation</arg>
               <arg>-parameters</arg>

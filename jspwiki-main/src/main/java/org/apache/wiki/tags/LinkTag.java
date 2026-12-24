@@ -38,6 +38,10 @@ import jakarta.servlet.jsp.tagext.BodyTag;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import org.apache.wiki.api.providers.WLR;
+import org.apache.wiki.auth.AuthenticationManager;
+import org.apache.wiki.spaces.SpaceConfig;
+import org.apache.wiki.spaces.SpaceConfigProvider;
 
 /**
  *  Provides a generic link tag for all kinds of linking purposes.
@@ -172,12 +176,14 @@ public class LinkTag extends WikiLinkTag implements ParamHandler, BodyTag {
         String url = null;
         final Engine engine = m_wikiContext.getEngine();
 
-        if( m_pageName == null ) {
-            final Page page = m_wikiContext.getPage();
-            if( page != null ) {
-                m_pageName = page.getName();
-            }
+       
+        WLR locator = null;
+        
+        final Page page = m_wikiContext.getPage();
+        if( page != null ) {
+            locator = page.toLocator();
         }
+
 
         if( m_templatefile != null ) {
             final String params = addParamsForRecipient( null, m_containedParams );
@@ -209,9 +215,9 @@ public class LinkTag extends WikiLinkTag implements ParamHandler, BodyTag {
                 final String parms = (m_version != null) ? "version="+getVersion() : null;
 
                 //  Internal wiki link, but is it an attachment link?
-                final Page p = engine.getManager( PageManager.class ).getPage( m_pageName );
+                final Page p = engine.getManager( PageManager.class ).getPage( locator );
                 if( p instanceof Attachment ) {
-                    url = m_wikiContext.getURL( ContextEnum.PAGE_ATTACH.getRequestContext(), m_pageName );
+                    url = m_wikiContext.getURL( ContextEnum.PAGE_ATTACH.getRequestContext(), locator );
                 } else if( (hashMark = m_ref.indexOf('#')) != -1 ) {
                     // It's an internal Wiki link, but to a named section
 
@@ -234,8 +240,8 @@ public class LinkTag extends WikiLinkTag implements ParamHandler, BodyTag {
                     url = makeBasicURL( m_context, reallink, parms );
                 }
             }
-        } else if( m_pageName != null && !m_pageName.isEmpty() ) {
-            final Page p = engine.getManager( PageManager.class ).getPage( m_pageName );
+        } else if( locator != null && !locator.getPageName().isEmpty() ) {
+            final Page p = engine.getManager( PageManager.class ).getPage( locator );
 
             String parms = (m_version != null) ? "version="+getVersion() : null;
 
@@ -248,14 +254,21 @@ public class LinkTag extends WikiLinkTag implements ParamHandler, BodyTag {
                 if( m_context == null || m_context.equals( ContextEnum.PAGE_VIEW.getRequestContext() ) ) {
                     ctx = ContextEnum.PAGE_ATTACH.getRequestContext();
                 }
-                url = engine.getURL( ctx, m_pageName, parms );
+                url = engine.getURL( ctx, locator, parms );
                 //url = m_wikiContext.getURL( ctx, m_pageName, parms );
             } else {
-                url = makeBasicURL( m_context, m_pageName, parms );
+                url = makeBasicURL( m_context, locator, parms );
             }
         } else {
-            final String page = engine.getFrontPage();
-            url = makeBasicURL( m_context, page, null );
+            WLR frontPage = new WLR(engine.getFrontPage());
+            
+            if (locator!=null) {
+                final SpaceConfigProvider mgr = engine.getManager( SpaceConfigProvider.class );
+                SpaceConfig space = mgr.getSpace(locator.getSpace());
+                if (space!=null)
+                    frontPage = new WLR(space.getDefaultPage()).setSpace(space.getKey());
+            }
+            url = makeBasicURL( m_context, frontPage, null );
         }
 
         return url;
@@ -325,6 +338,45 @@ public class LinkTag extends WikiLinkTag implements ParamHandler, BodyTag {
 
         return engine.getURL( m_context, m_pageName, parms );
     }
+    
+    private String makeBasicURL( final String context, final WLR locator, String parms ) {
+        final Engine engine = m_wikiContext.getEngine();
+
+        if( context.equals( ContextEnum.PAGE_DIFF.getRequestContext() ) ) {
+            int r1;
+            int r2;
+
+            if( DiffLinkTag.VER_LATEST.equals( getVersion() ) ) {
+                final Page latest = engine.getManager( PageManager.class ).getPage( locator.setVersion(WikiProvider.LATEST_VERSION) );
+
+                r1 = latest.getVersion();
+            } else if( DiffLinkTag.VER_PREVIOUS.equals(getVersion()) ) {
+                r1 = m_wikiContext.getPage().getVersion() - 1;
+                r1 = Math.max( r1, 1 );
+            } else if( DiffLinkTag.VER_CURRENT.equals(getVersion()) ) {
+                r1 = m_wikiContext.getPage().getVersion();
+            } else {
+                r1 = Integer.parseInt( getVersion() );
+            }
+
+            if( DiffLinkTag.VER_LATEST.equals(m_compareToVersion) ) {
+                final Page latest = engine.getManager( PageManager.class ).getPage( locator.setVersion(WikiProvider.LATEST_VERSION) );
+
+                r2 = latest.getVersion();
+            } else if( DiffLinkTag.VER_PREVIOUS.equals(m_compareToVersion) ) {
+                r2 = m_wikiContext.getPage().getVersion() - 1;
+                r2 = Math.max( r2, 1 );
+            } else if( DiffLinkTag.VER_CURRENT.equals(m_compareToVersion) ) {
+                r2 = m_wikiContext.getPage().getVersion();
+            } else {
+                r2 = Integer.parseInt( m_compareToVersion );
+            }
+
+            parms = "r1="+r1+"&amp;r2="+r2;
+        }
+
+        return engine.getURL( m_context, locator, parms );
+    }
 
     @Override
     public int doWikiStartTag() throws Exception {
@@ -347,9 +399,14 @@ public class LinkTag extends WikiLinkTag implements ParamHandler, BodyTag {
             sb.append( (m_rel != null )    ? "rel=\""+m_rel+"\" " : "" );
             sb.append( (m_accesskey != null) ? "accesskey=\""+m_accesskey+"\" " : "" );
             sb.append( (m_tabindex != null) ? "tabindex=\""+m_tabindex+"\" " : "" );
-
-            if( engine.getManager( PageManager.class ).getPage( m_pageName ) instanceof Attachment ) {
-                sb.append( engine.getManager( AttachmentManager.class ).forceDownload( m_pageName ) ? "download " : "" );
+            if (locator != null) {
+                if (engine.getManager(PageManager.class).getPage(locator) instanceof Attachment) {
+                    sb.append(engine.getManager(AttachmentManager.class).forceDownload(locator) ? "download " : "");
+                }
+            } else if (m_pageName != null) {
+                if (engine.getManager(PageManager.class).getPage(m_pageName) instanceof Attachment) {
+                    sb.append(engine.getManager(AttachmentManager.class).forceDownload(m_pageName) ? "download " : "");
+                }
             }
 
             switch( m_format ) {

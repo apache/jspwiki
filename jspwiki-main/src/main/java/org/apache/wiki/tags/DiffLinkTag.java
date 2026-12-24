@@ -26,6 +26,8 @@ import org.apache.wiki.pages.PageManager;
 
 import jakarta.servlet.jsp.JspWriter;
 import java.io.IOException;
+import org.apache.wiki.api.exceptions.ProviderException;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  *  Writes a diff link.  Body of the link becomes the link text.
@@ -83,28 +85,31 @@ public class DiffLinkTag extends WikiLinkTag {
     @Override
     public final int doWikiStartTag() throws IOException {
         final Engine engine = m_wikiContext.getEngine();
-        String pageName = m_pageName;
-
-        if( m_pageName == null ) {
-            if( m_wikiContext.getPage() != null ) {
-                pageName = m_wikiContext.getPage().getName();
-            } else {
-                return SKIP_BODY;
-            }
+        WLR locator = null;
+        
+        if( m_wikiContext.getPage() != null ) {
+            locator = m_wikiContext.getPage().toLocator();
+        } else {
+            return SKIP_BODY;
         }
+
 
         final JspWriter out = pageContext.getOut();
 
         int r1;
         int r2;
 
-        //  In case the page does not exist, we fail silently.
-        if( !engine.getManager( PageManager.class ).wikiPageExists( pageName ) ) {
+        try {
+            //  In case the page does not exist, we fail silently.
+            if( !engine.getManager( PageManager.class ).wikiPageExists( locator ) ) {
+                return SKIP_BODY;
+            }
+        } catch (ProviderException ex) {
             return SKIP_BODY;
         }
 
         if( VER_LATEST.equals( getVersion() ) ) {
-            final Page latest = engine.getManager( PageManager.class ).getPage( pageName, WikiProvider.LATEST_VERSION );
+            final Page latest = engine.getManager( PageManager.class ).getPage( locator.copy().setVersion(WikiProvider.LATEST_VERSION ));
             if( latest == null ) {
                 // This may occur if matchEnglishPlurals is on, and we access the wrong page name
                 return SKIP_BODY;
@@ -120,7 +125,7 @@ public class DiffLinkTag extends WikiLinkTag {
         }
 
         if( VER_LATEST.equals( getNewVersion() ) ) {
-            final Page latest = engine.getManager( PageManager.class ).getPage( pageName, WikiProvider.LATEST_VERSION );
+            final Page latest = engine.getManager( PageManager.class ).getPage( locator.copy().setVersion(WikiProvider.LATEST_VERSION ));
             r2 = latest.getVersion();
         } else if( VER_PREVIOUS.equals( getNewVersion() ) ) {
             r2 = m_wikiContext.getPage().getVersion() - 1;
@@ -131,7 +136,7 @@ public class DiffLinkTag extends WikiLinkTag {
             r2 = Integer.parseInt( getNewVersion() );
         }
 
-        final String url = m_wikiContext.getURL( ContextEnum.PAGE_DIFF.getRequestContext(), pageName, "r1="+r1+"&amp;r2="+r2 );
+        final String url = m_wikiContext.getURL( ContextEnum.PAGE_DIFF.getRequestContext(), locator, "r1="+r1+"&amp;r2="+r2 );
         switch( m_format ) {
           case ANCHOR:
             out.print("<a href=\""+url+"\">");

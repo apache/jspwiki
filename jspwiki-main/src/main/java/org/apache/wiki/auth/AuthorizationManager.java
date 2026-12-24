@@ -18,6 +18,7 @@
  */
 package org.apache.wiki.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.apache.wiki.api.core.Context;
 import org.apache.wiki.api.core.Session;
 import org.apache.wiki.api.engine.Initializable;
@@ -178,6 +179,10 @@ public interface AuthorizationManager extends Initializable {
     default boolean hasAccess( final Context context, final HttpServletResponse response ) throws IOException {
         return hasAccess( context, response, true );
     }
+    
+    default boolean hasAccess( final Context context, final HttpServletRequest request,  final HttpServletResponse response ) throws IOException {
+        return hasAccess( context, request, response, true );
+    }
 
     /**
      * Checks whether the current user has access to the wiki context (and
@@ -194,6 +199,8 @@ public interface AuthorizationManager extends Initializable {
      * @throws IOException If something goes wrong
      */
     boolean hasAccess( final Context context, final HttpServletResponse response, final boolean redirect ) throws IOException;
+    
+    boolean hasAccess( final Context context, final HttpServletRequest request, final HttpServletResponse response, final boolean redirect ) throws IOException;
 
     /**
      * Checks to see if the local security policy allows a particular static Permission.

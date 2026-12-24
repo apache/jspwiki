@@ -47,6 +47,9 @@
         response.sendRedirect( redirect );
         return;
     }
+    Session wikiSession = wikiContext.getWikiSession();
+    String user = wikiSession.getUserPrincipal().getName();
+    log.info("Viewing page "+wikiContext.getPage().toLocator()+". User="+user+", host="+HttpUtil.getRemoteAddress(request) );
 
     StopWatch sw = new StopWatch();
     sw.start();

@@ -264,17 +264,35 @@ public abstract class AbstractFileProvider implements PageProvider {
     @Deprecated
     @Override
     public String getPageText( final String page, final int version ) throws ProviderException {
-        return getPageText( new WLR(page, version) );
+        return getPageText( page );
     }
     
     @Override
     public String getPageText( WLR locator ) throws ProviderException {
-        return getPageText( locator.getPageName() );
+        String result  = null;
+        final File pagedata = findPage( locator );
+        if( pagedata.exists() ) {
+            if( pagedata.canRead() ) {
+                try( final InputStream in = Files.newInputStream( pagedata.toPath() ) ) {
+                    result = FileUtil.readContents( in, m_encoding );
+                } catch( final IOException e ) {
+                    LOG.error( "Failed to read", e );
+                }
+            } else {
+                LOG.warn( "Failed to read page '" + locator + "' from '" + pagedata.getAbsolutePath() + "', possibly a permissions problem" );
+            }
+        } else {
+            // This is okay.
+            LOG.info( "New page '" + locator + "'" );
+        }
+        
+        return deobfuscate(result);
     }
 
     /**
      *  Read the text directly from the correct file.
      */
+    @Deprecated
     private String getPageText( final String page ) {
         String result  = null;
         final File pagedata = findPage( page );

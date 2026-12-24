@@ -42,4 +42,9 @@ public class ContentsSPITestImpl implements ContentsSPI {
         return null;
     }
 
+    @Override
+    public Attachment attachment(Engine engine, WLR parentPage, String fileName) {
+        return null;
+    }
+
 }

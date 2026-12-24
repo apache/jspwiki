@@ -45,7 +45,6 @@ public interface URLConstructor extends Initializable {
      *  @param parameters An URL parameter string (these must be URL-encoded, and separated with &amp;amp;)
      *  @return An URL pointing to the resource.  Must never return null - throw an InternalWikiException  if something goes wrong.
      */
-    @Deprecated
     String makeURL( String context, String name, String parameters );
     
      /**
@@ -71,6 +70,8 @@ public interface URLConstructor extends Initializable {
      *  @throws IOException If parsing failes
      */
     String parsePage( String context, HttpServletRequest request, Charset encoding ) throws IOException;
+    
+    WLR parseLocator( String context, HttpServletRequest request, Charset encoding ) throws IOException;
 
     /**
      *  Returns information which JSP page should continue handling this type of request.
@@ -99,5 +100,7 @@ public interface URLConstructor extends Initializable {
         //  This is required, because by default all URLs are handled as Latin1, even if they are really UTF-8.
         return TextUtil.urlDecode( name, encoding.name() );
     }
+    
+   
 
 }

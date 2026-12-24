@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.apache.wiki.WikiContext;
+import org.apache.wiki.api.providers.WLR;
 import org.apache.wiki.spaces.PermissionGrant;
 import org.apache.wiki.spaces.SpaceQuery;
 
@@ -89,9 +90,8 @@ public class SpaceDirectoryPlugin implements Plugin {
         }
 
         spaces.sort(buildComparator(sortBy, "desc".equals(order)));
-         StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder();
         if (spaces.isEmpty()) {
-           
 
             if (showAdminLinks && canManageSpaces(context, null)) {
                 final String createHref = TextUtil.replaceEntities(buildCreateSpaceUrl(context, adminUrl));
@@ -106,7 +106,7 @@ public class SpaceDirectoryPlugin implements Plugin {
         }
 
         if ("cards".equals(style)) {
-            sb.append( renderCards(context, spaces, showPermissions));
+            sb.append(renderCards(context, spaces, showPermissions));
             return sb.toString();
         }
         sb.append(renderTable(context, spaces, showPermissions, adminUrl, showAdminLinks));
@@ -163,7 +163,7 @@ public class SpaceDirectoryPlugin implements Plugin {
                 ? space.getDefaultPage()
                 : "Main";
         // Adjust to your space-aware URL / WLR link builder as needed
-        return context.getURL(WikiContext.VIEW, defaultPage) + "?space=" + TextUtil.urlEncode(space.getKey(), "UTF-8");
+        return context.getURL(WikiContext.VIEW, new WLR(defaultPage).setSpace(space.getKey()), null);
     }
 
     private String renderTable(final Context context, final List< SpaceConfig> spaces,
@@ -185,7 +185,7 @@ public class SpaceDirectoryPlugin implements Plugin {
         sb.append("</tr></thead>\n<tbody>\n");
 
         for (final SpaceConfig space : spaces) {
-            final String href = TextUtil.replaceEntities(buildSpaceUrl(context, space));
+            final String href = (buildSpaceUrl(context, space));
             final String name = TextUtil.replaceEntities(
                     (space.getName() != null && !space.getName().isBlank()) ? space.getName() : space.getKey());
             final String key = TextUtil.replaceEntities(nullToEmpty(space.getKey()));

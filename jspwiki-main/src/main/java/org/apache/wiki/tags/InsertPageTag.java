@@ -28,6 +28,7 @@ import org.apache.wiki.render.RenderingManager;
 
 import jakarta.servlet.jsp.JspWriter;
 import java.io.IOException;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  *  Renders WikiPage content.  For InsertPage tag and the InsertPage plugin
@@ -58,21 +59,31 @@ public class InsertPageTag extends WikiTagBase {
     public static final int HTML  = 0;
     public static final int PLAIN = 1;
 
+    @Deprecated
     protected String m_pageName;
+    protected WLR locator;
     private   int    m_mode = HTML;
 
     @Override
     public void initTag() {
         super.initTag();
         m_pageName = null;
+        locator=null;
         m_mode = HTML;
     }
-
+    
+    public void setLocator (WLR locator) {
+        this.locator=locator;
+    }
+    public WLR getLocator() {
+        return locator;
+    }
+    @Deprecated
     public void setPage( final String page )
     {
         m_pageName = page;
     }
-
+    @Deprecated
     public String getPage()
     {
         return m_pageName;
@@ -100,9 +111,12 @@ public class InsertPageTag extends WikiTagBase {
         if( m_pageName == null ) {
             insertedPage = m_wikiContext.getPage();
             if( !engine.getManager( PageManager.class ).wikiPageExists(insertedPage) ) return SKIP_BODY;
+        } else if (locator!=null) {
+            insertedPage = engine.getManager( PageManager.class ).getPage( locator );
         } else {
             insertedPage = engine.getManager( PageManager.class ).getPage( m_pageName );
         }
+       
 
         if( insertedPage != null ) {
             // FIXME: Do version setting later.

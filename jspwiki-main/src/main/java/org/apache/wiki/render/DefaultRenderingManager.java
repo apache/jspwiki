@@ -54,6 +54,7 @@ import java.lang.reflect.Constructor;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.Properties;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -188,6 +189,7 @@ public class DefaultRenderingManager implements RenderingManager {
     @Override
     // FIXME: The cache management policy is not very good: deleted/changed pages should be detected better.
     public WikiDocument getRenderedDocument( final Context context, final String pagedata ) {
+        //TODO context.getPage().toLocator().toCacheName()
         final String pageid = context.getRealPage().getName() + VERSION_DELIMITER +
                               context.getRealPage().getVersion() + VERSION_DELIMITER +
                               context.getVariable( Context.VAR_EXECUTE_PLUGINS );
@@ -250,7 +252,7 @@ public class DefaultRenderingManager implements RenderingManager {
      */
     @Override
     public String getHTML( final Context context, final Page page ) {
-        final String pagedata = m_engine.getManager( PageManager.class ).getPureText( page.getName(), page.getVersion() );
+        final String pagedata = m_engine.getManager( PageManager.class ).getPureText( page.toLocator());
         return textToHTML( context, pagedata );
     }
 
@@ -426,6 +428,15 @@ public class DefaultRenderingManager implements RenderingManager {
         return event instanceof WikiPageEvent
                && event.getType() == WikiPageEvent.POST_SAVE_BEGIN
                && cachingManager.enabled( CachingManager.CACHE_DOCUMENTS );
+    }
+
+    @Override
+    public String getHTML(WLR locator) {
+        final Page page = m_engine.getManager( PageManager.class ).getPage( locator );
+        final Context context = Wiki.context().create( m_engine, page );
+        context.setRequestContext( ContextEnum.PAGE_NONE.getRequestContext() );
+        return getHTML( context, page );
+        
     }
 
 }

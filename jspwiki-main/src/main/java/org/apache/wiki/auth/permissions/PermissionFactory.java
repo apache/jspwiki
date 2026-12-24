@@ -24,6 +24,7 @@ import org.apache.wiki.util.Synchronizer;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -65,7 +66,7 @@ public final class PermissionFactory
      */
     public static PagePermission getPagePermission( final Page page, final String actions )
     {
-        return getPagePermission( page.getWiki(), page.getName(), actions );
+        return getPagePermission( page.getWiki(), page.toLocator(), actions );
     }
     
     /**
@@ -74,21 +75,24 @@ public final class PermissionFactory
      *  @param page The name of the page.
      *  @param actions A list of actions.
      *  @return A PagePermission object, presenting this page+actions combination.
+     * 
+     * this is only called by security verifier
      */
+    @Deprecated
     public static PagePermission getPagePermission( final String page, final String actions )
     {
-        return getPagePermission( "", page, actions );
+        return getPagePermission( "", new WLR(page), actions );
     }
 
     /**
      *  Get a page permission based on a wiki, page, and actions.
      *  
      *  @param wiki The name of the wiki. Can be an empty string, but must not be null.
-     *  @param page The page name
+     *  @param locator The page name
      *  @param actions A list of actions.
      *  @return A PagePermission object.
      */
-    private static PagePermission getPagePermission( final String wiki, String page, final String actions )
+    private static PagePermission getPagePermission( final String wiki, WLR locator, final String actions )
     {
         //
         //  The cache key must uniquely identify the (wiki, page, actions) triple.  The previous
@@ -97,7 +101,7 @@ public final class PermissionFactory
         //  page's cached permission (and hence the wrong ACL).  The concatenated string key is
         //  collision-free for any attacker-choosable page name.
         //
-        final String key = wiki + ":" + page + ":" + actions;
+        final String key = wiki + ":" + locator + ":" + actions;
         final AtomicReference<PagePermission> permRef = new AtomicReference<>();
 
         //
@@ -107,9 +111,12 @@ public final class PermissionFactory
         Synchronizer.synchronize( lock, () -> permRef.set( c_cache.get( key ) ) );
 
         if( permRef.get() == null )
-        {
-            if( !wiki.isEmpty() ) page = wiki + ":" + page;
-            final PagePermission newPerm = new PagePermission( page, actions );
+        {   
+            String page = locator.toString();
+            if (!wiki.isEmpty()) {
+                page = wiki + ":" + locator;
+            }
+            final PagePermission newPerm = new PagePermission( page,locator, actions );
 
             Synchronizer.synchronize( lock, () -> c_cache.put( key, newPerm ) );
 

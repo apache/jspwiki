@@ -24,6 +24,7 @@ import org.apache.wiki.api.exceptions.ProviderException;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Arrays;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -98,7 +99,10 @@ public interface CommandResolver {
      * @return The rewritten page name, or <code>null</code>, if the page does not exist.
      * @throws ProviderException if the underlyng page provider that locates pages throws an exception
      */
+    @Deprecated
     String getFinalPageName( String page ) throws ProviderException;
+    
+    WLR getFinalPageLocator( String page, String space, String...args ) throws ProviderException;
 
     /**
      * <p>If the page is a special page, this method returns a direct URL to that page; otherwise, it returns <code>null</code>.</p>
@@ -125,8 +129,10 @@ public interface CommandResolver {
      * @param request the HTTP request
      * @return the resolved page name
      */
+    @Deprecated
     String extractPageFromParameter( String requestContext, HttpServletRequest request );
 
+    WLR extractLocatorFromParameter( String requestContext, HttpServletRequest request );
     /**
      * Looks up and returns the correct, versioned WikiPage based on a supplied page name and optional <code>version</code> parameter
      * passed in an HTTP request. If the <code>version</code> parameter does not exist in the request, the latest version is returned.

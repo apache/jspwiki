@@ -51,6 +51,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  * Default implementation of {@link SubscriptionManager}. It listens to the end of the post-save filtering and sends an
@@ -217,6 +218,6 @@ public class DefaultSubscriptionManager implements SubscriptionManager, Initiali
             profile.getAttributes().put( PROFILE_ATTR_SUBSCRIPTIONS, String.join( SEPARATOR, pages ) );
         }
         m_engine.getManager( UserManager.class ).getUserDatabase().save( profile );
-    }
+    } 
 
 }
