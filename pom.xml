@@ -46,7 +46,7 @@
     <maven.version>3.5</maven.version>
 
     <akismet-java.version>1.0.0</akismet-java.version>
-    <awaitility.version>4.3.0</awaitility.version>
+    <awaitility.version>4.4.0</awaitility.version>
     <aws-java-sdk-kendra.version>1.12.797</aws-java-sdk-kendra.version>
     <commons-codec.version>1.23.0</commons-codec.version>
     <commons-collections.version>4.6.0</commons-collections.version>
