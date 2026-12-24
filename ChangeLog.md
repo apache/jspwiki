@@ -19,7 +19,7 @@ under the License.
 
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
-* _2.12.7-git-01_
+* _2.12.8-git-01_
 
 * [JSPWIKI-1439](https://issues.apache.org/jira/browse/JSPWIKI-1439) see jira for details
 
