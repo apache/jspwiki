@@ -17,6 +17,12 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
+
+* _2.12.7-git-01_
+
+* [JSPWIKI-1439](https://issues.apache.org/jira/browse/JSPWIKI-1439) see jira for details
+
 **2026-11-20 Arturo Bernal (abernal AT apache DOT org)**
 
 * _2.12.6-git-03_
