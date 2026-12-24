@@ -16,6 +16,18 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+
+** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-1439](https://issues.apache.org/jira/browse/JSPWIKI-1439) see jira for details
+* [JSPWIKI-1438](https://issues.apache.org/jira/browse/JSPWIKI-1438) Isolate the user and group test databases during the build 
+
+* Dependency updates
+** org.awaitability from 4.3.0 to 4.4.0
+** io.github.java-diff-utils from 4.16 to 4.18
+
+
 **2026-12-03  Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.2-git-6_
