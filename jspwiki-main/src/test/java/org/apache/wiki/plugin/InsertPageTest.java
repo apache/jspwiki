@@ -114,6 +114,25 @@ public class InsertPageTest {
     }
 
     /**
+     * JSPWIKI-613: section editing must be able to tell a heading coming from the included page
+     * apart from a heading of the host page, so each heading carries the name of the page that
+     * actually owns it.
+     */
+    @Test
+    public void testHeadingsCarryOwningPageName() throws Exception {
+        final String src  = "!Host Heading\n[{InsertPage page='ThisPage2'}]";
+        final String src2 = "!Included Heading\nfoo[{ALLOW view Anonymous}]";
+
+        testEngine.saveText( "ThisPage", src );
+        testEngine.saveText( "ThisPage2", src2 );
+
+        final String res = testEngine.getManager( RenderingManager.class ).getHTML( "ThisPage" );
+
+        Assertions.assertTrue( res.contains( "id=\"section-ThisPage-HostHeading\" data-wikipage=\"ThisPage\"" ), res );
+        Assertions.assertTrue( res.contains( "id=\"section-ThisPage2-IncludedHeading\" data-wikipage=\"ThisPage2\"" ), res );
+    }
+
+    /**
      * The 'default' parameter is author-controlled and appended to the plugin's HTML output on the
      * missing-page branch; it must be entity-encoded like the class/page/style parameters are.
      */

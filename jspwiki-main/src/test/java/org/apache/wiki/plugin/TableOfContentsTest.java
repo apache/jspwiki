@@ -62,7 +62,7 @@ public class TableOfContentsTest
                       "<ul>\n"+
                       "<li class=\"toclevel-1\"><a class=\"wikipage\" href=\"#section-Test-HeadingBar\">Heading bar</a></li>\n"+
                       "</ul>\n</div>\n</div>\n\n</p>"+
-                      "\n<h2 id=\"section-Test-HeadingBar\">Heading bar<a class=\"hashlink\" href=\"#section-Test-HeadingBar\">#</a></h2>\n",
+                      "\n<h2 id=\"section-Test-HeadingBar\" data-wikipage=\"Test\">Heading bar<a class=\"hashlink\" href=\"#section-Test-HeadingBar\">#</a></h2>\n",
                       res );
     }
 
@@ -84,9 +84,9 @@ public class TableOfContentsTest
                 "<li class=\"toclevel-2\"><a class=\"wikipage\" href=\"#section-Test-Subheading\">3.1 Subheading</a></li>\n"+
                 "<li class=\"toclevel-3\"><a class=\"wikipage\" href=\"#section-Test-Subsubheading\">3.1.1 Subsubheading</a></li>\n"+
                 "</ul>\n</div>\n</div>\n\n</p>"+
-                "\n<h2 id=\"section-Test-HeadingBar\">Heading bar<a class=\"hashlink\" href=\"#section-Test-HeadingBar\">#</a></h2>"+
-                "\n<h3 id=\"section-Test-Subheading\">Subheading<a class=\"hashlink\" href=\"#section-Test-Subheading\">#</a></h3>"+
-                "\n<h4 id=\"section-Test-Subsubheading\">Subsubheading<a class=\"hashlink\" href=\"#section-Test-Subsubheading\">#</a></h4>\n";
+                "\n<h2 id=\"section-Test-HeadingBar\" data-wikipage=\"Test\">Heading bar<a class=\"hashlink\" href=\"#section-Test-HeadingBar\">#</a></h2>"+
+                "\n<h3 id=\"section-Test-Subheading\" data-wikipage=\"Test\">Subheading<a class=\"hashlink\" href=\"#section-Test-Subheading\">#</a></h3>"+
+                "\n<h4 id=\"section-Test-Subsubheading\" data-wikipage=\"Test\">Subsubheading<a class=\"hashlink\" href=\"#section-Test-Subsubheading\">#</a></h4>\n";
 
         Assertions.assertEquals(expecting, res );
     }
@@ -114,14 +114,14 @@ public class TableOfContentsTest
         "<li class=\"toclevel-1\"><a class=\"wikipage\" href=\"#section-Test-Heading\">4 Heading</a></li>\n"+
         "<li class=\"toclevel-2\"><a class=\"wikipage\" href=\"#section-Test-Subheading3\">4.1 Subheading3</a></li>\n"+
         "</ul>\n</div>\n</div>\n\n</p>"+
-        "\n<h2 id=\"section-Test-HeadingBar\">Heading bar<a class=\"hashlink\" href=\"#section-Test-HeadingBar\">#</a></h2>"+
-        "\n<h3 id=\"section-Test-Subheading\">Subheading<a class=\"hashlink\" href=\"#section-Test-Subheading\">#</a></h3>"+
-        "\n<h4 id=\"section-Test-Subsubheading\">Subsubheading<a class=\"hashlink\" href=\"#section-Test-Subsubheading\">#</a></h4>"+
-        "\n<h4 id=\"section-Test-Subsubheading2\">Subsubheading2<a class=\"hashlink\" href=\"#section-Test-Subsubheading2\">#</a></h4>"+
-        "\n<h3 id=\"section-Test-Subheading2\">Subheading2<a class=\"hashlink\" href=\"#section-Test-Subheading2\">#</a></h3>"+
-        "\n<h4 id=\"section-Test-Subsubheading3\">Subsubheading3<a class=\"hashlink\" href=\"#section-Test-Subsubheading3\">#</a></h4>"+
-        "\n<h2 id=\"section-Test-Heading\">Heading<a class=\"hashlink\" href=\"#section-Test-Heading\">#</a></h2>"+
-        "\n<h3 id=\"section-Test-Subheading3\">Subheading3<a class=\"hashlink\" href=\"#section-Test-Subheading3\">#</a></h3>\n";
+        "\n<h2 id=\"section-Test-HeadingBar\" data-wikipage=\"Test\">Heading bar<a class=\"hashlink\" href=\"#section-Test-HeadingBar\">#</a></h2>"+
+        "\n<h3 id=\"section-Test-Subheading\" data-wikipage=\"Test\">Subheading<a class=\"hashlink\" href=\"#section-Test-Subheading\">#</a></h3>"+
+        "\n<h4 id=\"section-Test-Subsubheading\" data-wikipage=\"Test\">Subsubheading<a class=\"hashlink\" href=\"#section-Test-Subsubheading\">#</a></h4>"+
+        "\n<h4 id=\"section-Test-Subsubheading2\" data-wikipage=\"Test\">Subsubheading2<a class=\"hashlink\" href=\"#section-Test-Subsubheading2\">#</a></h4>"+
+        "\n<h3 id=\"section-Test-Subheading2\" data-wikipage=\"Test\">Subheading2<a class=\"hashlink\" href=\"#section-Test-Subheading2\">#</a></h3>"+
+        "\n<h4 id=\"section-Test-Subsubheading3\" data-wikipage=\"Test\">Subsubheading3<a class=\"hashlink\" href=\"#section-Test-Subsubheading3\">#</a></h4>"+
+        "\n<h2 id=\"section-Test-Heading\" data-wikipage=\"Test\">Heading<a class=\"hashlink\" href=\"#section-Test-Heading\">#</a></h2>"+
+        "\n<h3 id=\"section-Test-Subheading3\" data-wikipage=\"Test\">Subheading3<a class=\"hashlink\" href=\"#section-Test-Subheading3\">#</a></h3>\n";
 
         Assertions.assertEquals(expecting,
                 res );
@@ -151,15 +151,15 @@ public class TableOfContentsTest
         "<li class=\"toclevel-1\"><a class=\"wikipage\" href=\"#section-Test-Heading\">5 Heading</a></li>\n"+
         "<li class=\"toclevel-2\"><a class=\"wikipage\" href=\"#section-Test-Subheading3\">5.1 Subheading3</a></li>\n"+
         "</ul>\n</div>\n</div>\n\n</p>"+
-        "\n<h3 id=\"section-Test-Subheading0\">Subheading0<a class=\"hashlink\" href=\"#section-Test-Subheading0\">#</a></h3>"+
-        "\n<h2 id=\"section-Test-HeadingBar\">Heading bar<a class=\"hashlink\" href=\"#section-Test-HeadingBar\">#</a></h2>"+
-        "\n<h3 id=\"section-Test-Subheading\">Subheading<a class=\"hashlink\" href=\"#section-Test-Subheading\">#</a></h3>"+
-        "\n<h4 id=\"section-Test-Subsubheading\">Subsubheading<a class=\"hashlink\" href=\"#section-Test-Subsubheading\">#</a></h4>"+
-        "\n<h4 id=\"section-Test-Subsubheading2\">Subsubheading2<a class=\"hashlink\" href=\"#section-Test-Subsubheading2\">#</a></h4>"+
-        "\n<h3 id=\"section-Test-Subheading2\">Subheading2<a class=\"hashlink\" href=\"#section-Test-Subheading2\">#</a></h3>"+
-        "\n<h4 id=\"section-Test-Subsubheading3\">Subsubheading3<a class=\"hashlink\" href=\"#section-Test-Subsubheading3\">#</a></h4>"+
-        "\n<h2 id=\"section-Test-Heading\">Heading<a class=\"hashlink\" href=\"#section-Test-Heading\">#</a></h2>"+
-        "\n<h3 id=\"section-Test-Subheading3\">Subheading3<a class=\"hashlink\" href=\"#section-Test-Subheading3\">#</a></h3>\n";
+        "\n<h3 id=\"section-Test-Subheading0\" data-wikipage=\"Test\">Subheading0<a class=\"hashlink\" href=\"#section-Test-Subheading0\">#</a></h3>"+
+        "\n<h2 id=\"section-Test-HeadingBar\" data-wikipage=\"Test\">Heading bar<a class=\"hashlink\" href=\"#section-Test-HeadingBar\">#</a></h2>"+
+        "\n<h3 id=\"section-Test-Subheading\" data-wikipage=\"Test\">Subheading<a class=\"hashlink\" href=\"#section-Test-Subheading\">#</a></h3>"+
+        "\n<h4 id=\"section-Test-Subsubheading\" data-wikipage=\"Test\">Subsubheading<a class=\"hashlink\" href=\"#section-Test-Subsubheading\">#</a></h4>"+
+        "\n<h4 id=\"section-Test-Subsubheading2\" data-wikipage=\"Test\">Subsubheading2<a class=\"hashlink\" href=\"#section-Test-Subsubheading2\">#</a></h4>"+
+        "\n<h3 id=\"section-Test-Subheading2\" data-wikipage=\"Test\">Subheading2<a class=\"hashlink\" href=\"#section-Test-Subheading2\">#</a></h3>"+
+        "\n<h4 id=\"section-Test-Subsubheading3\" data-wikipage=\"Test\">Subsubheading3<a class=\"hashlink\" href=\"#section-Test-Subsubheading3\">#</a></h4>"+
+        "\n<h2 id=\"section-Test-Heading\" data-wikipage=\"Test\">Heading<a class=\"hashlink\" href=\"#section-Test-Heading\">#</a></h2>"+
+        "\n<h3 id=\"section-Test-Subheading3\" data-wikipage=\"Test\">Subheading3<a class=\"hashlink\" href=\"#section-Test-Subheading3\">#</a></h3>\n";
 
         Assertions.assertEquals(expecting,
                      res );
@@ -183,9 +183,9 @@ public class TableOfContentsTest
         "<li class=\"toclevel-2\"><a class=\"wikipage\" href=\"#section-Test-Subheading\">FooBar-3.1 Subheading</a></li>\n"+
         "<li class=\"toclevel-3\"><a class=\"wikipage\" href=\"#section-Test-Subsubheading\">FooBar-3.1.1 Subsubheading</a></li>\n"+
         "</ul>\n</div>\n</div>\n\n</p>"+
-        "\n<h2 id=\"section-Test-HeadingBar\">Heading bar<a class=\"hashlink\" href=\"#section-Test-HeadingBar\">#</a></h2>"+
-        "\n<h3 id=\"section-Test-Subheading\">Subheading<a class=\"hashlink\" href=\"#section-Test-Subheading\">#</a></h3>"+
-        "\n<h4 id=\"section-Test-Subsubheading\">Subsubheading<a class=\"hashlink\" href=\"#section-Test-Subsubheading\">#</a></h4>\n";
+        "\n<h2 id=\"section-Test-HeadingBar\" data-wikipage=\"Test\">Heading bar<a class=\"hashlink\" href=\"#section-Test-HeadingBar\">#</a></h2>"+
+        "\n<h3 id=\"section-Test-Subheading\" data-wikipage=\"Test\">Subheading<a class=\"hashlink\" href=\"#section-Test-Subheading\">#</a></h3>"+
+        "\n<h4 id=\"section-Test-Subsubheading\" data-wikipage=\"Test\">Subsubheading<a class=\"hashlink\" href=\"#section-Test-Subsubheading\">#</a></h4>\n";
 
         Assertions.assertEquals(expecting, res );
     }
