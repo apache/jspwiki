@@ -17,6 +17,12 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+**2026-12-26  Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* Fix for [JSPWIKI-1027](https://issues.apache.org/jira/browse/JSPWIKI-1027) - CorePlugin "TotalPages" unstable
+    * `CachingProvider#getAllPages()` could undercount pages when the cache entries inserted together by an earlier call had all expired
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_

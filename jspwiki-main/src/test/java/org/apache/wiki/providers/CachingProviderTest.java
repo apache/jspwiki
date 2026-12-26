@@ -33,6 +33,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.PrintWriter;
 import java.io.StringReader;
+import java.time.Duration;
 import java.util.Properties;
 
 class CachingProviderTest {
@@ -107,6 +108,26 @@ class CachingProviderTest {
         engine = TestEngine.build( props );
 
         Assertions.assertEquals( 4, engine.getManager( PageManager.class ).getAllPages().size() );
+    }
+
+    @Test
+    void testGetAllPagesDoesNotUndercountWhenCacheEntriesExpireTogether() throws Exception {
+        final Properties props = TestEngine.getTestProperties();
+        props.setProperty( CachingManager.PROP_CACHE_ENABLE, "true" );
+        props.setProperty( "jspwiki.cache.config-file", "ehcache-jspwiki-shortttl.xml" );
+
+        engine = TestEngine.build( props );
+        engine.saveText( "page1", "page one" );
+        engine.saveText( "page2", "page two" );
+        engine.saveText( "page3", "page three" );
+
+        final PageManager pm = engine.getManager( PageManager.class );
+        Assertions.assertEquals( 3, pm.getAllPages().size(), "initial count" );
+
+        // let the three cache entries, all inserted together above, expire together too
+        Thread.sleep( Duration.ofSeconds( 2 ).toMillis() );
+
+        Assertions.assertEquals( 3, pm.getAllPages().size(), "count after the cached entries expired" );
     }
 
 }
