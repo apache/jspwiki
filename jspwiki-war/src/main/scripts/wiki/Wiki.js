@@ -487,11 +487,17 @@ var Wiki = {
 
     /*
     Function: getSections
-        Returns the list of all section headers, excluding the header of the Table Of Contents.
+        Returns the list of all section headers owned by this page, excluding the header of the
+        Table Of Contents and the headers of any transcluded page (eg. via the InsertPage plugin):
+        those belong to a different page and have their own, independent section numbering.
     */
     getSections: function(){
 
-        return $$(".page-content [id^=section]:not(#section-TOC)");
+        var pagename = this.PageName;
+
+        return $$(".page-content [id^=section]:not(#section-TOC)").filter( function(element){
+            return element.get("data-wikipage") === pagename;
+        });
 
     },
 

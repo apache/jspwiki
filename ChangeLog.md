@@ -17,6 +17,11 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+** 2026-12-26 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-613](https://issues.apache.org/jira/browse/JSPWIKI-613) Headings from a page transcluded via the InsertPage plugin no longer get a section-edit link; the host page's own section links keep the right index
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
