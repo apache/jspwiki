@@ -949,13 +949,13 @@ public class SpamFilter extends BasePageFilter {
     }
 
     /**
-     *  This method is used to calculate an unique code when submitting the page to detect edit conflicts.  
-     *  It currently incorporates the last-modified date of the page, and the IP address of the submitter.
+     *  This method is used to calculate an unique code when submitting the page to detect edit conflicts.
+     *  Based only on the page's last-modified date.
      *
      *  @param page The WikiPage under edit
-     *  @param request The HTTP Request
+     *  @param request The HTTP Request, unused, kept for API and call-site compatibility
      *  @since 2.6
-     *  @return A hash value for this page and session
+     *  @return A hash value for this page
      */
     public static String getSpamHash( final Page page, final HttpServletRequest request ) {
         long lastModified = 0;
@@ -963,9 +963,8 @@ public class SpamFilter extends BasePageFilter {
         if( page.getLastModified() != null ) {
             lastModified = page.getLastModified().getTime();
         }
-        final long remote = HttpUtil.getRemoteAddress( request ).hashCode();
 
-        return Long.toString( lastModified ^ remote );
+        return Long.toString( lastModified );
     }
 
     /**

@@ -17,6 +17,11 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+** 2026-12-26 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-881](https://issues.apache.org/jira/browse/JSPWIKI-881) fixes a cause of the false "Someone modified the page" conflict warning: the edit-conflict hash folded in the requester's IP address, so a client whose apparent address changed between loading the editor and saving got a false positive even though nobody had touched the page; the check now only looks at the page's last-modified time
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
