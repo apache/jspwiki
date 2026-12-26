@@ -71,6 +71,14 @@ public class TableOfContents implements Plugin, HeadingListener {
 
     private static final String VAR_ALREADY_PROCESSING = "__TableOfContents.processing";
 
+    /**
+     *  Context variable under which the active {@link HeadingListener} is published while a scan is in progress, so that a
+     *  transcluding plugin such as {@link InsertPage} can forward the headings of the transcluded page.
+     *
+     *  @since 3.0.4
+     */
+    public static final String ATTR_HEADING_LISTENER = "org.apache.wiki.plugin.TableOfContents.headingListener";
+
     private final StringBuffer m_buf = new StringBuffer();
     private boolean m_usingNumberedList;
     private String m_prefix = "";
@@ -236,10 +244,16 @@ public class TableOfContents implements Plugin, HeadingListener {
             }
 
             context.setVariable( VAR_ALREADY_PROCESSING, "x" );
-
-            final MarkupParser parser = engine.getManager( RenderingManager.class ).getParser( context, wikiText );
-            parser.addHeadingListener( this );
-            parser.parse();
+            @SuppressWarnings( "unchecked" )
+            final HeadingListener previousListener = context.getVariable( ATTR_HEADING_LISTENER );
+            context.setVariable( ATTR_HEADING_LISTENER, this );
+            try {
+                final MarkupParser parser = engine.getManager( RenderingManager.class ).getParser( context, wikiText );
+                parser.addHeadingListener( this );
+                parser.parse();
+            } finally {
+                context.setVariable( ATTR_HEADING_LISTENER, previousListener );
+            }
 
             sb.append( "<ul>\n" ).append( m_buf ).append( "</ul>\n" );
         } catch( final IOException e ) {
