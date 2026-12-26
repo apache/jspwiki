@@ -31,6 +31,7 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Properties;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  *  This is a simple provider that is used by some of the tests.  It has some specific behaviours, like it always contains a single page.
@@ -160,6 +161,40 @@ public class VerySimpleProvider implements PageProvider {
 
     @Override
     public void movePage( final String from, final String to ) throws ProviderException {
+    }
+
+    @Override
+    public boolean pageExists(WLR locator) {
+        return pageExists(locator.getPageName());
+    }
+
+    @Override
+    public Page getPageInfo(WLR locator) throws ProviderException {
+        return getPageInfo(locator.getPageName(), locator.getVersion());
+    }
+
+    @Override
+    public List<Page> getVersionHistory(WLR locator) throws ProviderException {
+        return getVersionHistory(locator.getPageName());
+    }
+
+    @Override
+    public String getPageText(WLR locator) throws ProviderException {
+        return getPageText(locator.getPageName(), locator.getVersion());    }
+
+    @Override
+    public void deleteVersion(WLR locator) throws ProviderException {
+        deleteVersion(locator.getPageName(), locator.getVersion());
+    }
+
+    @Override
+    public void deletePage(WLR locator) throws ProviderException {
+        deletePage(locator.getPageName());
+    }
+
+    @Override
+    public void movePage(WLR from, WLR to) throws ProviderException {
+        movePage(from.getPageName(), to.getPageName());
     }
     
 }

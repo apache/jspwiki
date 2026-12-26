@@ -26,6 +26,7 @@ import org.apache.wiki.modules.InternalModule;
 
 import java.util.Collection;
 import java.util.Set;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  *  Keeps track of wikipage references:
@@ -157,6 +158,8 @@ public interface ReferenceManager extends PageFilter, InternalModule, WikiEventL
      * @since 2.2.33
      */
     Collection< String > findRefersTo( String pageName );
+    
+    Collection< String > findRefersTo( WLR locator );
 
     /**
      *  Returns a list of all pages that the ReferenceManager knows about. This should be roughly equivalent to

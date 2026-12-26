@@ -30,6 +30,7 @@ import java.util.Date;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Map;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -378,6 +379,12 @@ public class WikiPage implements Page {
     @Override
     public int hashCode() {
         return m_name.hashCode() * m_version;
+    }
+
+    @Override
+    public WLR toLocator() {
+        //TODO add additional descriptors here as needed
+        return new WLR(getName(), getVersion());
     }
 
 }

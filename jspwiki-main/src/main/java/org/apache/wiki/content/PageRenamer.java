@@ -20,6 +20,8 @@ package org.apache.wiki.content;
 
 import org.apache.wiki.api.core.Context;
 import org.apache.wiki.api.exceptions.WikiException;
+import org.apache.wiki.api.providers.WLR;
+import org.xml.sax.Locator;
 
 /**
  * Provides page renaming functionality. Note that there used to be a similarly named class in 2.6, but due to unclear copyright, the
@@ -39,7 +41,10 @@ public interface PageRenamer {
      *  @return The final new name (in case it had to be modified)
      *  @throws WikiException If the page cannot be renamed.
      */
+    @Deprecated
     String renamePage( Context context, String renameFrom, String renameTo, boolean changeReferrers ) throws WikiException;
+            
+    String renamePage( Context context, WLR renameFrom, WLR renameTo, boolean changeReferrers ) throws WikiException;
 
     /**
      * Fires a WikiPageRenameEvent to all registered listeners. Currently not used internally by JSPWiki itself, but you can use it for
@@ -50,5 +55,8 @@ public interface PageRenamer {
      * @param context WikiContext
      */
     void firePageRenameEvent( String oldName, String newName, Context context );
+    
+    
+    void firePageRenameEvent( WLR oldName, WLR newName, Context context );
 
 }

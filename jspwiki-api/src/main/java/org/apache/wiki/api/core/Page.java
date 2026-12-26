@@ -20,6 +20,7 @@ package org.apache.wiki.api.core;
 
 import java.util.Date;
 import java.util.Map;
+import org.apache.wiki.api.providers.WLR;
 
 
 public interface Page extends Cloneable, Comparable< Page > {
@@ -182,5 +183,12 @@ public interface Page extends Cloneable, Comparable< Page > {
 
     /** {@inheritDoc} */
     Page clone();
+
+    /**
+     * reconstructs a locator record that uniquely identifies this wiki page
+     * @since 4.0.0
+     * @return locator
+     */
+    WLR toLocator();
 
 }
