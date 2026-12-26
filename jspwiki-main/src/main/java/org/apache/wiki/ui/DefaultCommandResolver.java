@@ -208,6 +208,13 @@ public class DefaultCommandResolver implements CommandResolver {
             }
         }
 
+        if( !isThere && page.indexOf( '\'' ) != -1 ) {
+            // page names saved before JSPWIKI-630 were mangled by the old, apostrophe-less cleanString(); fall back
+            // to that mangled form so such pages stay reachable under their original, now differently-cleaned link text.
+            finalName = TextUtil.cleanString( page, TextUtil.PUNCTUATION_CHARS_ALLOWED_PRE_JSPWIKI_630 );
+            isThere = simplePageExists( finalName );
+        }
+
         return isThere ? finalName : null;
     }
 

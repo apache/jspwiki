@@ -51,6 +51,13 @@ public class MarkupParserTest
     }
 
     @Test
+    public void testCleanLinkKeepsApostrophe()
+    {
+        Assertions.assertEquals( "Sandy's Bar", MarkupParser.cleanLink( "Sandy's Bar" ) );
+        Assertions.assertEquals( "O'Brien", MarkupParser.cleanLink( "O'Brien" ) );
+    }
+
+    @Test
     public void testMakeErrorEscapesHtml()
     {
         // Error messages are rendered with output escaping disabled, so makeError must

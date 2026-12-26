@@ -92,7 +92,8 @@ public class VariableTag extends WikiTagBase {
         if( value == null ) {
             value = msg;
         }
-        out.write( TextUtil.replaceEntities(value) );
+        // replaceEntities() leaves the quote alone, but templates write this value into single quoted attributes (e.g. content='...').
+        out.write( TextUtil.replaceEntities( value ).replace( "'", "&#39;" ) );
         return SKIP_BODY;
     }
 

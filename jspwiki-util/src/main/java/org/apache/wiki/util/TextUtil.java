@@ -54,7 +54,12 @@ public final class TextUtil {
     public static final String LEGACY_CHARS_ALLOWED = "._";
 
     /** Lists all punctuation characters, and the superscript digits one to three, allowed in page names. */
-    public static final String PUNCTUATION_CHARS_ALLOWED = " ()&+,-=._$\u00b9\u00b2\u00b3";
+    public static final String PUNCTUATION_CHARS_ALLOWED = " ()&+,-=._$'\u00b9\u00b2\u00b3";
+
+    /** Value of {@link #PUNCTUATION_CHARS_ALLOWED} before JSPWIKI-630, i.e. without the apostrophe. Kept so that page names
+     mangled by the pre-fix behaviour can still be resolved.
+     @since 3.0.3 */
+    public static final String PUNCTUATION_CHARS_ALLOWED_PRE_JSPWIKI_630 = " ()&+,-=._$\u00b9\u00b2\u00b3";
 
     /** Private constructor prevents instantiation. */
     private TextUtil() {}

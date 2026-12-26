@@ -17,6 +17,11 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+** 2026-12-26 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-630](https://issues.apache.org/jira/browse/JSPWIKI-630): a page name with an apostrophe, e.g. `[Sandy's Bar]`, lost the apostrophe and had the next letter capitalized on link resolution, showing up as "Sandy S Bar"; `TextUtil.cleanString()` treated any character outside its allowed-punctuation whitelist as a word boundary, and the apostrophe was not on that list. The `pagename` context variable can now contain a raw apostrophe, so `VariableTag` escapes `'` to `&#39;` for the templates that write it into a single quoted attribute, and the 210 template's `SearchBox.jsp` no longer inlines the raw name into its `onclick` handler, reading it from the existing `Wiki.PageName` JS variable instead. `DefaultCommandResolver.getFinalPageName()` falls back to the old, apostrophe-less cleaning so pages saved before this fix are not orphaned by their new, unmangled link text
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
