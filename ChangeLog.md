@@ -17,6 +17,11 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+**2026-12-25 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* Fix for [JSPWIKI-1049](https://issues.apache.org/jira/browse/JSPWIKI-1049): user preferences were not saved reliably because the `JSPWikiUserPrefs` cookie writer was called unbound from two call sites, so `this.BasePath` resolved to `undefined` and the browser fell back to its own per-directory default path instead of the one JSPWiki intended. `wiki.BasePath` is now derived directly from the servlet context path (`wiki.BaseUrl`), replacing a string-slicing computation that produced garbage paths for some host names; `$.cookie.delete` no longer emits `path=undefined` when called without an explicit path. The first time a browser loads the new version, its existing preferences are migrated forward onto the corrected cookie path rather than lost, and a stale cookie left behind at the browser's old default path is cleaned up on a best-effort basis.
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_

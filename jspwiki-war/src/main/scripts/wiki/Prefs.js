@@ -49,7 +49,7 @@ Javascript routines to support JSPWiki UserPreferences
     }
 
     function deleteCookie(event){
-        $.cookie.delete( this.getAttribute("data-delete-cookie") );
+        $.cookie.delete( this.getAttribute("data-delete-cookie"), { path: wiki.BasePath } );
         this.closest("tr").remove();
     }
 
