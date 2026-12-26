@@ -17,6 +17,11 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+** 2026-12-27 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-117](https://issues.apache.org/jira/browse/JSPWIKI-117) the spam log no longer blames the front page for rejected account-creation attempts: `UserPreferences.jsp` has no real `WikiPage` behind it, so `SpamFilter` now logs the request context (e.g. `prefs`) instead of the front page it falls back to internally; a real rejected edit still logs the actual page name
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
