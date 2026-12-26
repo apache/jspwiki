@@ -17,6 +17,12 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+** 2026-12-25 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-1065](https://issues.apache.org/jira/browse/JSPWIKI-1065) Inserted page content is not included in table of contents: `InsertPage` now forwards the headings of the page it transcludes to an enclosing `TableOfContents`, applying the same permission check, `maxlength` truncation and `show='once'` gating that the actual inclusion uses
+
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
