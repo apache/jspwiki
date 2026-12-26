@@ -17,6 +17,12 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+** 2026-12-26 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+
+* [JSPWIKI-1226](https://issues.apache.org/jira/browse/JSPWIKI-1226): every item of the RSS 2.0 feed has a `guid`, and the channel has an `atom:link` with `rel="self"` that tells a feed reader where the feed is, as feed validators ask. The link to the feed itself in the Atom feed is absolute too.
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
