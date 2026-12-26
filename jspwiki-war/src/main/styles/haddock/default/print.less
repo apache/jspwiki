@@ -188,6 +188,15 @@ a.feed[href], .editsection, .hashlink, .filter-input, .slmbx,
 }
 //.footer { margin-top: 1em; }  //CHECKME
 
+//show long pagenames without ellipsis  (undo text-overflow)
+.header .pagename {
+  overflow: visible;
+  //text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
 /* hidden tabs are made visible during print
  * when printing a page, also the attachment tab gets printed
  */

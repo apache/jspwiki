@@ -20,7 +20,7 @@ under the License.
 **2026-12-25 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
-* [JSPWIKI-897](https://issues.apache.org/jira/browse/JSPWIKI-897) wrap long page names, including unbroken CamelCase titles, in the Haddock header instead of letting them overflow
+* [JSPWIKI-897](https://issues.apache.org/jira/browse/JSPWIKI-897) let an unbroken, one-word page name break across lines when printing the Haddock header instead of overflowing the page
 
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
