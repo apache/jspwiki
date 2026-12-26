@@ -183,7 +183,10 @@ The header stays in the flow of the page, so the content starts below it from th
 }
 
 .header .pagename {
-    .text-overflow();
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: break-word;
 }
 
 .pagename {
