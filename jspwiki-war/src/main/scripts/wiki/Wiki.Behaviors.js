@@ -395,7 +395,7 @@ function collapseFn(elements, pagename){
     new Collapsible( elements, {
         cookie: {
             name: "JSPWiki.Collapse." + (pagename || wiki.PageName),
-            path: wiki.BaseUrl,
+            path: wiki.BasePath,
             duration: 20
         }
     });
