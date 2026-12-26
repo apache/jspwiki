@@ -17,6 +17,11 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+**2026-12-25  Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* Fix for [JSPWIKI-1177](https://issues.apache.org/jira/browse/JSPWIKI-1177): Link to Page missing after Attachment delete - viewing an attachment directly left no way back to its parent page, since the "View" nav item is hidden while already in the `view` context; now shown for attachments, linking to the parent page
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
