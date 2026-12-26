@@ -364,4 +364,10 @@ public class TextUtilTest {
         Assertions.assertEquals( "Metre", TextUtil.cleanString( "Metre\u00b2", TextUtil.LEGACY_CHARS_ALLOWED ) );
     }
 
+    @Test
+    public void testCleanStringKeepsApostrophe() {
+        Assertions.assertEquals( "Sandy's Bar", TextUtil.cleanString( "Sandy's Bar", TextUtil.PUNCTUATION_CHARS_ALLOWED ) );
+        Assertions.assertEquals( "O'Brien", TextUtil.cleanString( "O'Brien", TextUtil.PUNCTUATION_CHARS_ALLOWED ) );
+    }
+
 }

@@ -199,6 +199,18 @@ class CommandResolverTest {
     }
 
     @Test
+    void testFinalPageNameFallsBackToPreJspwiki630MangledName() throws Exception {
+        // a page saved before JSPWIKI-630 fixed apostrophe handling, under its old, mangled name
+        m_engine.saveText( "SandyS Bar", "This is a test." );
+        try {
+            final String page = resolver.getFinalPageName( "Sandy's Bar" );
+            Assertions.assertEquals( "SandyS Bar", page );
+        } finally {
+            m_engine.getManager( PageManager.class ).deletePage( "SandyS Bar" );
+        }
+    }
+
+    @Test
     void testSpecialPageReference() {
         String url = resolver.getSpecialPageReference( "RecentChanges" );
         Assertions.assertEquals( "/test/RecentChanges.jsp", url );

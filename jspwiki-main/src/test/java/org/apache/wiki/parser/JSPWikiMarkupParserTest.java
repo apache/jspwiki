@@ -133,6 +133,13 @@ class JSPWikiMarkupParserTest {
     }
 
     @Test
+    void testHyperlinksKeepsApostropheInExistingPage() throws Exception {
+        newPage( "Sandy's Bar" );
+        final String src = "This should be a [Sandy's Bar]";
+        Assertions.assertEquals( "This should be a <a class=\"wikipage\" href=\"/test/Wiki.jsp?page=Sandy%27s%20Bar\">Sandy's Bar</a>", translate( src ) );
+    }
+
+    @Test
     void testHyperlinksNamed1() throws Exception {
         newPage( "HyperLink" );
         final String src = "This should be a [here|HyperLink#heading]";
