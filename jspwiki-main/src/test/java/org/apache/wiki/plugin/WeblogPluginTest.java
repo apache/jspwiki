@@ -24,6 +24,11 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
+import java.time.Duration;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 
 public class WeblogPluginTest {
 
@@ -106,6 +111,28 @@ public class WeblogPluginTest {
 
         final String res = testEngine.getI18nHTML( "Test6" );
         Assertions.assertFalse( res.contains( "<script>alert(document.cookie)</script>" ), res );
+    }
+
+    @Test
+    public void testHeadingPatternNotPolynomial() throws Exception {
+        final Field f = WeblogPlugin.class.getDeclaredField( "HEADINGPATTERN" );
+        f.setAccessible( true );
+        final Pattern headingPattern = ( Pattern )f.get( null );
+
+        // many unterminated "<h1" occurrences used to make the old pattern backtrack quadratically
+        final StringBuilder sb = new StringBuilder();
+        for( int i = 0; i < 200_000; i++ ) {
+            sb.append( "<h1 " );
+        }
+        final String pathological = sb.toString();
+
+        Assertions.assertTimeoutPreemptively( Duration.ofSeconds( 2 ), () -> headingPattern.matcher( pathological ).find() );
+
+        // the extracted title must still be the content of the first heading up to its own closing tag
+        final String html = "<p>intro</p><h2 class=\"x\">My Title</h2><p>body</p><h3>second</h3>";
+        final Matcher m = headingPattern.matcher( html );
+        Assertions.assertTrue( m.find() );
+        Assertions.assertEquals( "My Title", m.group( 2 ) );
     }
 
 }
