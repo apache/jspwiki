@@ -45,6 +45,7 @@ import org.apache.wiki.http.filter.CsrfProtectionFilter;
 import org.apache.wiki.filters.FilterManager;
 import org.apache.wiki.pages.PageManager;
 import org.apache.wiki.search.SearchManager;
+import org.apache.wiki.workflow.WorkflowManager;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -1318,6 +1319,21 @@ class ApiV1ServletTest {
     }
 
     @Test
+    void putThatNeedsTheApprovalOfTheWorkflowIs202AndSavesNothingYet() throws Exception {
+        final Properties approval = new Properties();
+        approval.setProperty( "jspwiki.approver." + WorkflowManager.WF_WP_SAVE_APPROVER, "Admin" );
+        startEngine( null, "0", null, approval );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( put( request, "/pages/ApiApproval", token( request ), "Waits for the approval.", 0, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 202, reply.status );
+        Assertions.assertFalse( engine.getManager( PageManager.class ).pageExists( "ApiApproval" ) );
+    }
+
+    @Test
     void contractDeclaresTheParametersTheServletEnforces() {
         final Map< String, Object > get = map( map( map( CONTRACT, "paths" ), "/search" ), "get" );
         final List< Object > parameters = list( get, "parameters" );
@@ -1341,7 +1357,12 @@ class ApiV1ServletTest {
     }
 
     private void startEngine( final String policy, final String initialIndexDelay, final String pageProvider ) {
+        startEngine( policy, initialIndexDelay, pageProvider, new Properties() );
+    }
+
+    private void startEngine( final String policy, final String initialIndexDelay, final String pageProvider, final Properties extra ) {
         final Properties props = TestEngine.getTestProperties();
+        props.putAll( extra );
         props.setProperty( SearchManager.PROP_SEARCHPROVIDER, "LuceneSearchProvider" );
         props.setProperty( "jspwiki.lucene.indexdelay", "0" );
         props.setProperty( "jspwiki.lucene.initialdelay", initialIndexDelay );
