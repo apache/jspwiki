@@ -955,6 +955,20 @@ class ApiV1ServletTest {
     }
 
     @Test
+    void loginWithABodyLargerThan64KiBIs413() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        final String token = call( request ).json().get( "csrfToken" ).asString();
+        final String body = credentials( Users.JANNE, "x".repeat( 64 * 1024 ) );
+
+        final Reply reply = call( change( request, "/login", token, "application/json", body ) );
+
+        assertMatchesContract( "post", "/login", reply );
+        Assertions.assertEquals( 413, reply.status );
+        Assertions.assertFalse( Wiki.session().find( engine, request ).isAuthenticated() );
+    }
+
+    @Test
     void loginWhenTheSessionIsAlreadyAuthenticatedIs409() throws Exception {
         startEngine( null );
         final HttpServletRequest request = requestTo( "/session" );

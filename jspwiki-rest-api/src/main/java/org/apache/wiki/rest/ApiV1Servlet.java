@@ -93,6 +93,9 @@ public class ApiV1Servlet extends HttpServlet {
     /** Number of entries returned when the request does not say how many it wants. */
     static final int DEFAULT_MAX = 20;
 
+    /** Largest body of a request that is not a page, in bytes. */
+    private static final int MAX_SMALL_BODY = 64 * 1024;
+
     private static final String PAGES = "/pages/";
     private static final String HISTORY = "/history";
     private static final String ATTACHMENTS = "/attachments";
@@ -167,7 +170,11 @@ public class ApiV1Servlet extends HttpServlet {
             error( resp, HttpServletResponse.SC_FORBIDDEN, "The permission to log in is missing." );
             return;
         }
-        final JsonNode body = body( req );
+        final byte[] bytes = bytes( req, resp, MAX_SMALL_BODY );
+        if( bytes == null ) {
+            return;
+        }
+        final JsonNode body = body( bytes );
         final String username = text( body, "username" );
         final String password = text( body, "password" );
         if( username == null || password == null ) {
@@ -228,10 +235,26 @@ public class ApiV1Servlet extends HttpServlet {
         return type != null && type.split( ";", 2 )[ 0 ].trim().equalsIgnoreCase( "application/json" );
     }
 
+    /** Reads the body, of at most max bytes. Answers 413 and returns null when it is larger. */
+    private static byte[] bytes( final HttpServletRequest req, final HttpServletResponse resp, final int max ) throws IOException {
+        if( req.getContentLengthLong() <= max ) {
+            // The length is read from the stream as well, because a request can lack or misstate its Content-Length
+            final byte[] bytes;
+            try( InputStream in = req.getInputStream() ) {
+                bytes = in.readNBytes( max + 1 );
+            }
+            if( bytes.length <= max ) {
+                return bytes;
+            }
+        }
+        error( resp, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE, "The body is too large." );
+        return null;
+    }
+
     /** Returns the body as a JSON object, or null when it is not one. */
-    private static JsonNode body( final HttpServletRequest req ) throws IOException {
-        try( InputStream in = req.getInputStream() ) {
-            final JsonNode body = JSON.readTree( in );
+    private static JsonNode body( final byte[] bytes ) {
+        try {
+            final JsonNode body = JSON.readTree( bytes );
             return body != null && body.isObject() ? body : null;
         } catch( final JacksonException e ) {
             return null;

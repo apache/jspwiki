@@ -398,6 +398,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /logout:
     post:
       operationId: logout
@@ -611,6 +613,12 @@ components:
             $ref: '#/components/schemas/Error'
     Conflict:
       description: The caller is already in the state that the request would bring about, or the container does the login.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooLarge:
+      description: The body is larger than the operation accepts.
       content:
         application/json:
           schema:
