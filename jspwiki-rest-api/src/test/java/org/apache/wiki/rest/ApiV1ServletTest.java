@@ -18,8 +18,10 @@
  */
 package org.apache.wiki.rest;
 
+import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletContext;
+import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,6 +35,7 @@ import org.apache.wiki.attachment.AttachmentManager;
 import org.apache.wiki.auth.AuthenticationManager;
 import org.apache.wiki.auth.AuthorizationManager;
 import org.apache.wiki.auth.Users;
+import org.apache.wiki.http.filter.CsrfProtectionFilter;
 import org.apache.wiki.pages.PageManager;
 import org.apache.wiki.search.SearchManager;
 import org.awaitility.Awaitility;
@@ -47,6 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -87,7 +91,7 @@ class ApiV1ServletTest {
             return reply[ 0 ].json().size() == 2;
         } );
 
-        assertMatchesContract( "/search", reply[ 0 ] );
+        assertMatchesContract( "get", "/search", reply[ 0 ] );
         Assertions.assertEquals( 200, reply[ 0 ].status );
         final JsonNode first = reply[ 0 ].json().get( 0 );
         Assertions.assertTrue( first.get( "page" ).asString().startsWith( "ApiSearch" ) );
@@ -104,7 +108,7 @@ class ApiV1ServletTest {
         } );
         final Reply reply = answer[ 0 ];
 
-        assertMatchesContract( "/search", reply );
+        assertMatchesContract( "get", "/search", reply );
         Assertions.assertEquals( 200, reply.status );
         Assertions.assertEquals( 0, reply.json().size() );
     }
@@ -118,7 +122,7 @@ class ApiV1ServletTest {
 
         final Reply reply = search( null, "query", "common", "max", "1" );
 
-        assertMatchesContract( "/search", reply );
+        assertMatchesContract( "get", "/search", reply );
         Assertions.assertEquals( 1, reply.json().size() );
     }
 
@@ -128,7 +132,7 @@ class ApiV1ServletTest {
 
         final Reply reply = search( null );
 
-        assertMatchesContract( "/search", reply );
+        assertMatchesContract( "get", "/search", reply );
         Assertions.assertEquals( 400, reply.status );
     }
 
@@ -143,7 +147,7 @@ class ApiV1ServletTest {
         } );
         final Reply reply = answer[ 0 ];
 
-        assertMatchesContract( "/search", reply );
+        assertMatchesContract( "get", "/search", reply );
         Assertions.assertEquals( 400, reply.status );
     }
 
@@ -154,7 +158,7 @@ class ApiV1ServletTest {
         for( final String max : new String[] { "0", "-3", "many", "" } ) {
             final Reply reply = search( null, "query", "mankind", "max", max );
 
-            assertMatchesContract( "/search", reply );
+            assertMatchesContract( "get", "/search", reply );
             Assertions.assertEquals( 400, reply.status, "max=" + max );
         }
     }
@@ -165,7 +169,7 @@ class ApiV1ServletTest {
 
         final Reply reply = search( null, "query", "mankind" );
 
-        assertMatchesContract( "/search", reply );
+        assertMatchesContract( "get", "/search", reply );
         Assertions.assertEquals( 401, reply.status );
     }
 
@@ -179,7 +183,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( request );
 
-        assertMatchesContract( "/search", reply );
+        assertMatchesContract( "get", "/search", reply );
         Assertions.assertEquals( 403, reply.status );
     }
 
@@ -189,7 +193,7 @@ class ApiV1ServletTest {
 
         final Reply reply = search( null, "query", "mankind" );
 
-        assertMatchesContract( "/search", reply );
+        assertMatchesContract( "get", "/search", reply );
         Assertions.assertEquals( 503, reply.status );
     }
 
@@ -202,7 +206,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/search/suggestions", "query", "ApiSug" ) );
 
-        assertMatchesContract( "/search/suggestions", reply );
+        assertMatchesContract( "get", "/search/suggestions", reply );
         Assertions.assertEquals( 200, reply.status );
         Assertions.assertEquals( Set.of( "ApiSugOne", "ApiSugTwo" ), names( reply ) );
     }
@@ -215,7 +219,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/search/suggestions", "query", "ApiSug", "max", "1" ) );
 
-        assertMatchesContract( "/search/suggestions", reply );
+        assertMatchesContract( "get", "/search/suggestions", reply );
         Assertions.assertEquals( 1, reply.json().size() );
     }
 
@@ -227,7 +231,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/search/suggestions", "query", "ApiSug" ) );
 
-        assertMatchesContract( "/search/suggestions", reply );
+        assertMatchesContract( "get", "/search/suggestions", reply );
         Assertions.assertEquals( Set.of( "ApiSugOpen" ), names( reply ) );
     }
 
@@ -237,7 +241,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/search/suggestions" ) );
 
-        assertMatchesContract( "/search/suggestions", reply );
+        assertMatchesContract( "get", "/search/suggestions", reply );
         Assertions.assertEquals( 400, reply.status );
     }
 
@@ -247,7 +251,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/search/suggestions", "query", "Api" ) );
 
-        assertMatchesContract( "/search/suggestions", reply );
+        assertMatchesContract( "get", "/search/suggestions", reply );
         Assertions.assertEquals( 401, reply.status );
     }
 
@@ -257,7 +261,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/plugins" ) );
 
-        assertMatchesContract( "/plugins", reply );
+        assertMatchesContract( "get", "/plugins", reply );
         Assertions.assertEquals( 200, reply.status );
         final List< String > displayNames = new ArrayList<>();
         reply.json().forEach( entry -> displayNames.add( entry.get( "displayName" ).asString() ) );
@@ -276,7 +280,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( request );
 
-        assertMatchesContract( "/plugins", reply );
+        assertMatchesContract( "get", "/plugins", reply );
         Assertions.assertEquals( 403, reply.status );
     }
 
@@ -299,7 +303,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiReadPage" ) );
 
-        assertMatchesContract( "/pages/{name}", reply );
+        assertMatchesContract( "get", "/pages/{name}", reply );
         Assertions.assertEquals( 200, reply.status );
         final JsonNode page = reply.json();
         Assertions.assertEquals( "ApiReadPage", page.get( "name" ).asString() );
@@ -316,7 +320,7 @@ class ApiV1ServletTest {
         final Reply latest = call( requestTo( "/pages/ApiReadVersions" ) );
         final Reply first = call( requestTo( "/pages/ApiReadVersions", "version", "1" ) );
 
-        assertMatchesContract( "/pages/{name}", first );
+        assertMatchesContract( "get", "/pages/{name}", first );
         Assertions.assertEquals( 2, latest.json().get( "version" ).asInt() );
         Assertions.assertTrue( latest.json().get( "text" ).asString().contains( "second text" ) );
         Assertions.assertEquals( 1, first.json().get( "version" ).asInt() );
@@ -329,7 +333,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiNoSuchPage" ) );
 
-        assertMatchesContract( "/pages/{name}", reply );
+        assertMatchesContract( "get", "/pages/{name}", reply );
         Assertions.assertEquals( 404, reply.status );
     }
 
@@ -341,7 +345,7 @@ class ApiV1ServletTest {
         for( final String version : new String[] { "0", "-1", "last", "" } ) {
             final Reply reply = call( requestTo( "/pages/ApiReadBadVersion", "version", version ) );
 
-            assertMatchesContract( "/pages/{name}", reply );
+            assertMatchesContract( "get", "/pages/{name}", reply );
             Assertions.assertEquals( 400, reply.status, "version=" + version );
         }
     }
@@ -357,8 +361,8 @@ class ApiV1ServletTest {
         engine.getManager( AuthenticationManager.class ).login( session, request, Users.JANNE, Users.JANNE_PASS );
         final Reply loggedIn = call( request );
 
-        assertMatchesContract( "/pages/{name}", anonymous );
-        assertMatchesContract( "/pages/{name}", loggedIn );
+        assertMatchesContract( "get", "/pages/{name}", anonymous );
+        assertMatchesContract( "get", "/pages/{name}", loggedIn );
         Assertions.assertEquals( 401, anonymous.status );
         Assertions.assertEquals( 403, loggedIn.status );
         Assertions.assertFalse( anonymous.body.toString().contains( "secret" ) );
@@ -374,7 +378,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiReadHistory/history" ) );
 
-        assertMatchesContract( "/pages/{name}/history", reply );
+        assertMatchesContract( "get", "/pages/{name}/history", reply );
         Assertions.assertEquals( 200, reply.status );
         final List< Integer > versions = new ArrayList<>();
         reply.json().forEach( entry -> versions.add( entry.get( "version" ).asInt() ) );
@@ -389,7 +393,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiReadByHand/history" ) );
 
-        assertMatchesContract( "/pages/{name}/history", reply );
+        assertMatchesContract( "get", "/pages/{name}/history", reply );
         Assertions.assertEquals( 200, reply.status );
         Assertions.assertEquals( 1, reply.json().size() );
         Assertions.assertEquals( 1, reply.json().get( 0 ).get( "version" ).asInt() );
@@ -401,7 +405,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiNoSuchPage/history" ) );
 
-        assertMatchesContract( "/pages/{name}/history", reply );
+        assertMatchesContract( "get", "/pages/{name}/history", reply );
         Assertions.assertEquals( 404, reply.status );
     }
 
@@ -412,7 +416,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiReadSecretHistory/history" ) );
 
-        assertMatchesContract( "/pages/{name}/history", reply );
+        assertMatchesContract( "get", "/pages/{name}/history", reply );
         Assertions.assertEquals( 401, reply.status );
     }
 
@@ -427,7 +431,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiReadAttachments/attachments" ) );
 
-        assertMatchesContract( "/pages/{name}/attachments", reply );
+        assertMatchesContract( "get", "/pages/{name}/attachments", reply );
         Assertions.assertEquals( 200, reply.status );
         final JsonNode entries = reply.json();
         Assertions.assertEquals( 2, entries.size() );
@@ -443,7 +447,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiReadNoAttachments/attachments" ) );
 
-        assertMatchesContract( "/pages/{name}/attachments", reply );
+        assertMatchesContract( "get", "/pages/{name}/attachments", reply );
         Assertions.assertEquals( 200, reply.status );
         Assertions.assertEquals( 0, reply.json().size() );
     }
@@ -455,7 +459,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiReadSecretAttachments/attachments" ) );
 
-        assertMatchesContract( "/pages/{name}/attachments", reply );
+        assertMatchesContract( "get", "/pages/{name}/attachments", reply );
         Assertions.assertEquals( 401, reply.status );
     }
 
@@ -465,7 +469,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiNoSuchPage/attachments" ) );
 
-        assertMatchesContract( "/pages/{name}/attachments", reply );
+        assertMatchesContract( "get", "/pages/{name}/attachments", reply );
         Assertions.assertEquals( 404, reply.status );
     }
 
@@ -538,7 +542,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiDownloadMissing/attachments/none.txt" ) );
 
-        assertMatchesContract( "/pages/{name}/attachments/{file}", reply );
+        assertMatchesContract( "get", "/pages/{name}/attachments/{file}", reply );
         Assertions.assertEquals( 404, reply.status );
     }
 
@@ -548,7 +552,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiDownloadNoPage/attachments/a.txt" ) );
 
-        assertMatchesContract( "/pages/{name}/attachments/{file}", reply );
+        assertMatchesContract( "get", "/pages/{name}/attachments/{file}", reply );
         Assertions.assertEquals( 404, reply.status );
     }
 
@@ -560,7 +564,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiDownloadSecret/attachments/s.txt" ) );
 
-        assertMatchesContract( "/pages/{name}/attachments/{file}", reply );
+        assertMatchesContract( "get", "/pages/{name}/attachments/{file}", reply );
         Assertions.assertEquals( 401, reply.status );
         Assertions.assertEquals( 0, reply.bytes.size() );
     }
@@ -572,7 +576,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiDownloadDots/attachments/..", "version", "1" ) );
 
-        assertMatchesContract( "/pages/{name}/attachments/{file}", reply );
+        assertMatchesContract( "get", "/pages/{name}/attachments/{file}", reply );
         Assertions.assertEquals( 400, reply.status );
     }
 
@@ -584,7 +588,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiDownloadBadVersion/attachments/a.txt", "version", "x" ) );
 
-        assertMatchesContract( "/pages/{name}/attachments/{file}", reply );
+        assertMatchesContract( "get", "/pages/{name}/attachments/{file}", reply );
         Assertions.assertEquals( 400, reply.status );
     }
 
@@ -596,7 +600,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiDiff/diff", "from", "1", "to", "2" ) );
 
-        assertMatchesContract( "/pages/{name}/diff", reply );
+        assertMatchesContract( "get", "/pages/{name}/diff", reply );
         Assertions.assertEquals( 200, reply.status );
         Assertions.assertEquals( "ApiDiff", reply.json().get( "name" ).asString() );
         Assertions.assertEquals( 1, reply.json().get( "from" ).asInt() );
@@ -626,7 +630,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiDiffSame/diff", "from", "2", "to", "2" ) );
 
-        assertMatchesContract( "/pages/{name}/diff", reply );
+        assertMatchesContract( "get", "/pages/{name}/diff", reply );
         Assertions.assertEquals( 200, reply.status );
         final String html = reply.json().get( "html" ).asString();
         Assertions.assertFalse( html.contains( "diffadd" ) || html.contains( "diffrem" ) || html.contains( "diffchange" ), html );
@@ -639,7 +643,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiDiffNoFrom/diff" ) );
 
-        assertMatchesContract( "/pages/{name}/diff", reply );
+        assertMatchesContract( "get", "/pages/{name}/diff", reply );
         Assertions.assertEquals( 400, reply.status );
     }
 
@@ -650,7 +654,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiDiffBad/diff", "from", "1", "to", "x" ) );
 
-        assertMatchesContract( "/pages/{name}/diff", reply );
+        assertMatchesContract( "get", "/pages/{name}/diff", reply );
         Assertions.assertEquals( 400, reply.status );
     }
 
@@ -662,7 +666,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiDiffMissing/diff", "from", "1", "to", "9" ) );
 
-        assertMatchesContract( "/pages/{name}/diff", reply );
+        assertMatchesContract( "get", "/pages/{name}/diff", reply );
         Assertions.assertEquals( 404, reply.status );
     }
 
@@ -672,7 +676,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiDiffNoPage/diff", "from", "1" ) );
 
-        assertMatchesContract( "/pages/{name}/diff", reply );
+        assertMatchesContract( "get", "/pages/{name}/diff", reply );
         Assertions.assertEquals( 404, reply.status );
     }
 
@@ -684,7 +688,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiDiffSecret/diff", "from", "1", "to", "2" ) );
 
-        assertMatchesContract( "/pages/{name}/diff", reply );
+        assertMatchesContract( "get", "/pages/{name}/diff", reply );
         Assertions.assertEquals( 401, reply.status );
         Assertions.assertFalse( reply.body.toString().contains( "changed" ), reply.body.toString() );
     }
@@ -710,7 +714,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages", "max", "1000" ) );
 
-        assertMatchesContract( "/pages", reply );
+        assertMatchesContract( "get", "/pages", reply );
         Assertions.assertEquals( 200, reply.status );
         final List< String > names = new ArrayList<>();
         reply.json().forEach( name -> names.add( name.asString() ) );
@@ -729,7 +733,7 @@ class ApiV1ServletTest {
 
         final Reply second = call( requestTo( "/pages", "max", "2", "offset", "1" ) );
 
-        assertMatchesContract( "/pages", second );
+        assertMatchesContract( "get", "/pages", second );
         final List< String > chunk = new ArrayList<>();
         second.json().forEach( name -> chunk.add( name.asString() ) );
         Assertions.assertEquals( all.subList( 1, 3 ), chunk );
@@ -744,7 +748,7 @@ class ApiV1ServletTest {
         for( final String offset : new String[] { "-1", "x", "" } ) {
             final Reply reply = call( requestTo( "/pages", "offset", offset ) );
 
-            assertMatchesContract( "/pages", reply );
+            assertMatchesContract( "get", "/pages", reply );
             Assertions.assertEquals( 400, reply.status, "offset=" + offset );
         }
     }
@@ -755,7 +759,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages" ) );
 
-        assertMatchesContract( "/pages", reply );
+        assertMatchesContract( "get", "/pages", reply );
         Assertions.assertEquals( 401, reply.status );
     }
 
@@ -769,8 +773,8 @@ class ApiV1ServletTest {
         final Reply target = call( requestTo( "/pages/ApiRefTarget/references" ) );
         final Reply source = call( requestTo( "/pages/ApiRefSource/references" ) );
 
-        assertMatchesContract( "/pages/{name}/references", target );
-        assertMatchesContract( "/pages/{name}/references", source );
+        assertMatchesContract( "get", "/pages/{name}/references", target );
+        assertMatchesContract( "get", "/pages/{name}/references", source );
         final List< String > referredBy = new ArrayList<>();
         target.json().get( "referredBy" ).forEach( name -> referredBy.add( name.asString() ) );
         Assertions.assertEquals( List.of( "ApiRefSource" ), referredBy );
@@ -787,8 +791,8 @@ class ApiV1ServletTest {
         final Reply missing = call( requestTo( "/pages/ApiRefNone/references" ) );
         final Reply hidden = call( requestTo( "/pages/ApiRefHidden/references" ) );
 
-        assertMatchesContract( "/pages/{name}/references", missing );
-        assertMatchesContract( "/pages/{name}/references", hidden );
+        assertMatchesContract( "get", "/pages/{name}/references", missing );
+        assertMatchesContract( "get", "/pages/{name}/references", hidden );
         Assertions.assertEquals( 404, missing.status );
         Assertions.assertEquals( 401, hidden.status );
     }
@@ -800,7 +804,7 @@ class ApiV1ServletTest {
 
         final Reply reply = call( requestTo( "/pages/ApiHtmlPage/html" ) );
 
-        assertMatchesContract( "/pages/{name}/html", reply );
+        assertMatchesContract( "get", "/pages/{name}/html", reply );
         Assertions.assertEquals( 200, reply.status );
         final JsonNode page = reply.json();
         Assertions.assertEquals( "ApiHtmlPage", page.get( "name" ).asString() );
@@ -815,8 +819,8 @@ class ApiV1ServletTest {
         final Reply missing = call( requestTo( "/pages/ApiHtmlNone/html" ) );
         final Reply hidden = call( requestTo( "/pages/ApiHtmlHidden/html" ) );
 
-        assertMatchesContract( "/pages/{name}/html", missing );
-        assertMatchesContract( "/pages/{name}/html", hidden );
+        assertMatchesContract( "get", "/pages/{name}/html", missing );
+        assertMatchesContract( "get", "/pages/{name}/html", hidden );
         Assertions.assertEquals( 404, missing.status );
         Assertions.assertEquals( 401, hidden.status );
         Assertions.assertFalse( hidden.body.toString().contains( "hidden" ) );
@@ -830,7 +834,7 @@ class ApiV1ServletTest {
             for( final String suffix : new String[] { "", "/history", "/attachments" } ) {
                 final Reply reply = call( requestTo( "/pages/" + name + suffix ) );
 
-                assertMatchesContract( "/pages/{name}" + suffix, reply );
+                assertMatchesContract( "get", "/pages/{name}" + suffix, reply );
                 Assertions.assertEquals( 400, reply.status, name + suffix );
             }
         }
@@ -843,6 +847,181 @@ class ApiV1ServletTest {
         final Reply reply = call( requestTo( "/pages/" ) );
 
         Assertions.assertEquals( 404, reply.status );
+    }
+
+    @Test
+    void sessionOfAnAnonymousCallerIsGuestWithAToken() throws Exception {
+        startEngine( null );
+
+        final Reply reply = call( requestTo( "/session" ) );
+
+        assertMatchesContract( "get", "/session", reply );
+        Assertions.assertEquals( 200, reply.status );
+        Assertions.assertEquals( "Guest", reply.json().get( "user" ).asString() );
+        Assertions.assertFalse( reply.json().get( "authenticated" ).asBoolean() );
+        Assertions.assertFalse( reply.json().get( "csrfToken" ).asString().isEmpty() );
+    }
+
+    @Test
+    void sessionOfAnAuthenticatedCallerIsTheLoginName() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( request );
+
+        assertMatchesContract( "get", "/session", reply );
+        Assertions.assertEquals( Users.JANNE, reply.json().get( "user" ).asString() );
+        Assertions.assertTrue( reply.json().get( "authenticated" ).asBoolean() );
+    }
+
+    @Test
+    void loginWithTheRightPasswordAuthenticatesAndAnswersTheSession() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        final String token = call( request ).json().get( "csrfToken" ).asString();
+
+        final Reply reply = call( change( request, "/login", token, "application/json", credentials( Users.JANNE, Users.JANNE_PASS ) ) );
+
+        assertMatchesContract( "post", "/login", reply );
+        Assertions.assertEquals( 200, reply.status );
+        Assertions.assertEquals( Users.JANNE, reply.json().get( "user" ).asString() );
+        Assertions.assertTrue( reply.json().get( "authenticated" ).asBoolean() );
+    }
+
+    @Test
+    void loginWithAWrongPasswordIs401() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        final String token = call( request ).json().get( "csrfToken" ).asString();
+
+        final Reply reply = call( change( request, "/login", token, "application/json", credentials( Users.JANNE, "wrong" ) ) );
+
+        assertMatchesContract( "post", "/login", reply );
+        Assertions.assertEquals( 401, reply.status );
+        Assertions.assertFalse( reply.body.toString().contains( "wrong" ) );
+    }
+
+    @Test
+    void loginWithoutTheCsrfHeaderIs403() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        call( request );
+
+        final Reply reply = call( change( request, "/login", null, "application/json", credentials( Users.JANNE, Users.JANNE_PASS ) ) );
+
+        assertMatchesContract( "post", "/login", reply );
+        Assertions.assertEquals( 403, reply.status );
+        Assertions.assertFalse( call( read( request, "/session" ) ).json().get( "authenticated" ).asBoolean() );
+    }
+
+    @Test
+    void loginWithAnotherCsrfHeaderIs403() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        call( request );
+
+        final Reply reply = call( change( request, "/login", "not-the-token", "application/json", credentials( Users.JANNE, Users.JANNE_PASS ) ) );
+
+        assertMatchesContract( "post", "/login", reply );
+        Assertions.assertEquals( 403, reply.status );
+    }
+
+    @Test
+    void loginWithAnotherContentTypeIs400() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        final String token = call( request ).json().get( "csrfToken" ).asString();
+
+        final Reply reply = call( change( request, "/login", token, "text/plain", credentials( Users.JANNE, Users.JANNE_PASS ) ) );
+
+        assertMatchesContract( "post", "/login", reply );
+        Assertions.assertEquals( 400, reply.status );
+    }
+
+    @Test
+    void loginWithoutBothCredentialsIs400() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        final String token = call( request ).json().get( "csrfToken" ).asString();
+
+        for( final String body : new String[] { "{\"username\":\"janne\"}", "{\"username\":\"\",\"password\":\"x\"}",
+                                                "{\"username\":1,\"password\":\"x\"}", "[]", "{" } ) {
+            final Reply reply = call( change( request, "/login", token, "application/json", body ) );
+
+            assertMatchesContract( "post", "/login", reply );
+            Assertions.assertEquals( 400, reply.status, body );
+        }
+    }
+
+    @Test
+    void loginWhenTheSessionIsAlreadyAuthenticatedIs409() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final String token = call( request ).json().get( "csrfToken" ).asString();
+
+        final Reply reply = call( change( request, "/login", token, "application/json", credentials( Users.JANNE, Users.JANNE_PASS ) ) );
+
+        assertMatchesContract( "post", "/login", reply );
+        Assertions.assertEquals( 409, reply.status );
+    }
+
+    @Test
+    void loginWhenTheContainerAuthenticatesIs409() throws Exception {
+        startEngine( null );
+        final AuthenticationManager container = Mockito.spy( engine.getManager( AuthenticationManager.class ) );
+        Mockito.doReturn( true ).when( container ).isContainerAuthenticated();
+        engine = Mockito.spy( engine );
+        Mockito.doReturn( container ).when( engine ).getManager( AuthenticationManager.class );
+        final HttpServletRequest request = requestTo( "/session" );
+        final String token = call( request ).json().get( "csrfToken" ).asString();
+
+        final Reply reply = call( change( request, "/login", token, "application/json", credentials( Users.JANNE, Users.JANNE_PASS ) ) );
+
+        assertMatchesContract( "post", "/login", reply );
+        Assertions.assertEquals( 409, reply.status );
+    }
+
+    @Test
+    void logoutWithTheCsrfHeaderEndsTheSession() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final String token = call( request ).json().get( "csrfToken" ).asString();
+
+        final Reply reply = call( change( request, "/logout", token, null, "" ) );
+
+        assertMatchesContract( "post", "/logout", reply );
+        Assertions.assertEquals( 204, reply.status );
+        final Reply session = call( read( request, "/session" ) );
+        Assertions.assertFalse( session.json().get( "authenticated" ).asBoolean() );
+        Assertions.assertEquals( "Guest", session.json().get( "user" ).asString() );
+    }
+
+    @Test
+    void logoutOfAnAnonymousCallerIs204() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        final String token = call( request ).json().get( "csrfToken" ).asString();
+
+        final Reply reply = call( change( request, "/logout", token, null, "" ) );
+
+        assertMatchesContract( "post", "/logout", reply );
+        Assertions.assertEquals( 204, reply.status );
+    }
+
+    @Test
+    void logoutWithoutTheCsrfHeaderIs403() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( change( request, "/logout", null, null, "" ) );
+
+        assertMatchesContract( "post", "/logout", reply );
+        Assertions.assertEquals( 403, reply.status );
+        Assertions.assertTrue( call( read( request, "/session" ) ).json().get( "authenticated" ).asBoolean() );
     }
 
     @Test
@@ -898,8 +1077,12 @@ class ApiV1ServletTest {
     }
 
     private HttpServletRequest requestTo( final String pathInfo, final String... parameters ) {
+        return requestWith( "GET", pathInfo, parameters );
+    }
+
+    private HttpServletRequest requestWith( final String method, final String pathInfo, final String... parameters ) {
         final HttpServletRequest request = HttpMockFactory.createHttpRequest( "/JSPWiki", "/api/v1" + pathInfo );
-        Mockito.doReturn( "GET" ).when( request ).getMethod();
+        Mockito.doReturn( method ).when( request ).getMethod();
         Mockito.doReturn( pathInfo ).when( request ).getPathInfo();
         for( int i = 0; i < parameters.length; i += 2 ) {
             Mockito.doReturn( parameters[ i + 1 ] ).when( request ).getParameter( parameters[ i ] );
@@ -949,11 +1132,15 @@ class ApiV1ServletTest {
     }
 
     /** Checks the status, the content type and the shape of the body against what the contract declares for the operation. */
-    private static void assertMatchesContract( final String path, final Reply reply ) {
-        final Map< String, Object > responses = map( map( map( map( CONTRACT, "paths" ), path ), "get" ), "responses" );
+    private static void assertMatchesContract( final String method, final String path, final Reply reply ) {
+        final Map< String, Object > responses = map( map( map( map( CONTRACT, "paths" ), path ), method ), "responses" );
         final Object declared = responses.get( String.valueOf( reply.status ) );
-        Assertions.assertNotNull( declared, "the contract has no response " + reply.status + " for " + path );
+        Assertions.assertNotNull( declared, "the contract has no response " + reply.status + " for " + method + " " + path );
 
+        if( reply.contentType == null ) {
+            Assertions.assertFalse( resolve( declared ).containsKey( "content" ), "the contract declares a body for " + reply.status );
+            return;
+        }
         final Map< String, Object > content = map( resolve( declared ), "content" );
         Assertions.assertTrue( content.containsKey( reply.contentType ), "content type " + reply.contentType + " is not declared" );
         assertMatchesSchema( resolve( map( content, reply.contentType ).get( "schema" ) ), reply.json(), "body" );
@@ -980,6 +1167,9 @@ class ApiV1ServletTest {
             case "string":
                 Assertions.assertTrue( value.isString(), where + " must be a string" );
                 break;
+            case "boolean":
+                Assertions.assertTrue( value.isBoolean(), where + " must be a boolean" );
+                break;
             case "integer":
                 Assertions.assertTrue( value.isNumber()
                                        && value.asDouble() == Math.rint( value.asDouble() ), where + " must be an integer" );
@@ -987,6 +1177,58 @@ class ApiV1ServletTest {
             default:
                 Assertions.fail( "the test does not know the type of " + where );
         }
+    }
+
+    /** Turns the request into a change of the given path, with the anti-CSRF header, the content type and the body. */
+    private static HttpServletRequest change( final HttpServletRequest request, final String pathInfo, final String token,
+                                              final String contentType, final String body ) throws IOException {
+        Mockito.doReturn( "POST" ).when( request ).getMethod();
+        Mockito.doReturn( pathInfo ).when( request ).getPathInfo();
+        Mockito.doReturn( token ).when( request ).getHeader( CsrfProtectionFilter.ANTICSRF_PARAM );
+        Mockito.doReturn( contentType ).when( request ).getContentType();
+        Mockito.doReturn( stream( body ) ).when( request ).getInputStream();
+        return request;
+    }
+
+    /** Turns the request into a read of the given path. */
+    private static HttpServletRequest read( final HttpServletRequest request, final String pathInfo ) {
+        Mockito.doReturn( "GET" ).when( request ).getMethod();
+        Mockito.doReturn( pathInfo ).when( request ).getPathInfo();
+        return request;
+    }
+
+    private static ServletInputStream stream( final String body ) {
+        final InputStream in = new ByteArrayInputStream( body.getBytes( StandardCharsets.UTF_8 ) );
+        return new ServletInputStream() {
+            @Override
+            public int read() throws IOException {
+                return in.read();
+            }
+
+            @Override
+            public boolean isFinished() {
+                return false;
+            }
+
+            @Override
+            public boolean isReady() {
+                return true;
+            }
+
+            @Override
+            public void setReadListener( final ReadListener listener ) {
+                // reads never block here
+            }
+        };
+    }
+
+    private static String credentials( final String username, final String password ) {
+        return JSON.writeValueAsString( Map.of( "username", username, "password", password ) );
+    }
+
+    /** Logs in through the session of the request, as Login.jsp does. */
+    private void login( final HttpServletRequest request, final String username, final String password ) throws Exception {
+        engine.getManager( AuthenticationManager.class ).login( Wiki.session().find( engine, request ), request, username, password );
     }
 
     private static Map< String, Object > contract() {

@@ -39,30 +39,41 @@ import org.apache.wiki.api.plugin.Plugin;
 import org.apache.wiki.api.providers.WikiProvider;
 import org.apache.wiki.api.search.SearchResult;
 import org.apache.wiki.api.spi.Wiki;
+import org.apache.wiki.auth.AuthenticationManager;
 import org.apache.wiki.auth.AuthorizationManager;
+import org.apache.wiki.auth.WikiSecurityException;
 import org.apache.wiki.attachment.AttachmentManager;
 import org.apache.wiki.attachment.AttachmentServlet;
+import org.apache.wiki.auth.login.CookieAssertionLoginModule;
+import org.apache.wiki.auth.login.CookieAuthenticationLoginModule;
 import org.apache.wiki.auth.permissions.PagePermission;
 import org.apache.wiki.auth.permissions.PermissionFactory;
+import org.apache.wiki.auth.permissions.WikiPermission;
 import org.apache.wiki.diff.DifferenceManager;
+import org.apache.wiki.http.filter.CsrfProtectionFilter;
 import org.apache.wiki.pages.PageManager;
 import org.apache.wiki.plugin.PluginManager;
 import org.apache.wiki.references.ReferenceManager;
 import org.apache.wiki.render.RenderingManager;
 import org.apache.wiki.search.SearchManager;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
  * Version 1 of the REST API of the wiki, described by {@code openapi.yaml} in this package. It answers with JSON, also when it fails.
@@ -112,9 +123,125 @@ public class ApiV1Servlet extends HttpServlet {
             list( req, resp );
         } else if( path != null && path.startsWith( PAGES ) ) {
             pages( req, resp, path.substring( PAGES.length() ) );
+        } else if( "/session".equals( path ) ) {
+            json( resp, HttpServletResponse.SC_OK, new SessionInfo( Wiki.session().find( engine, req ) ) );
         } else {
             error( resp, HttpServletResponse.SC_NOT_FOUND, "No such resource." );
         }
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    protected void doPost( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
+        final String path = req.getPathInfo();
+        if( "/login".equals( path ) ) {
+            login( req, resp );
+        } else if( "/logout".equals( path ) ) {
+            logout( req, resp );
+        } else {
+            error( resp, HttpServletResponse.SC_NOT_FOUND, "No such resource." );
+        }
+    }
+
+    /** Logs in with the user name and password of the body, as Login.jsp does. The session cookie changes with the answer. */
+    private void login( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
+        final Session session = Wiki.session().find( engine, req );
+        if( !csrf( req, resp, session ) ) {
+            return;
+        }
+        if( !isJson( req ) ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The content type must be application/json." );
+            return;
+        }
+        final AuthenticationManager authentication = engine.getManager( AuthenticationManager.class );
+        if( authentication.isContainerAuthenticated() ) {
+            error( resp, HttpServletResponse.SC_CONFLICT, "The container authenticates the caller, so there is no login to do." );
+            return;
+        }
+        if( session.isAuthenticated() ) {
+            error( resp, HttpServletResponse.SC_CONFLICT, "The caller is already logged in." );
+            return;
+        }
+        if( !engine.getManager( AuthorizationManager.class ).checkPermission( session,
+                new WikiPermission( engine.getApplicationName(), WikiPermission.LOGIN_ACTION ) ) ) {
+            error( resp, HttpServletResponse.SC_FORBIDDEN, "The permission to log in is missing." );
+            return;
+        }
+        final JsonNode body = body( req );
+        final String username = text( body, "username" );
+        final String password = text( body, "password" );
+        if( username == null || password == null ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The body must have the non-empty strings username and password." );
+            return;
+        }
+
+        try {
+            if( authentication.login( session, req, username, password ) ) {
+                LOG.info( "Successfully authenticated user {} (custom auth)", username );
+                json( resp, HttpServletResponse.SC_OK, new SessionInfo( session ) );
+                return;
+            }
+            LOG.info( "Failed to authenticate user {}", username );
+            // The login says why it failed when the password was right, for instance that it has expired
+            final String[] messages = session.getMessages( "login" );
+            if( messages.length > 0 ) {
+                session.clearMessages( "login" );
+                error( resp, HttpServletResponse.SC_UNAUTHORIZED, String.join( " ", messages ) );
+            } else {
+                error( resp, HttpServletResponse.SC_UNAUTHORIZED, "The user name or the password is not valid." );
+            }
+        } catch( final WikiSecurityException e ) {
+            LOG.error( "The login of the REST API failed", e );
+            error( resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The login failed." );
+        }
+    }
+
+    /** Ends the session of the caller, as Logout.jsp does. */
+    private void logout( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
+        if( !csrf( req, resp, Wiki.session().find( engine, req ) ) ) {
+            return;
+        }
+        // A caller resolved from an API token would get 409 here, once there are tokens
+        engine.getManager( AuthenticationManager.class ).logout( req );
+        CookieAssertionLoginModule.clearUserCookie( resp );
+        CookieAuthenticationLoginModule.clearLoginCookie( engine, req, resp );
+        resp.setStatus( HttpServletResponse.SC_NO_CONTENT );
+    }
+
+    /**
+     * Returns true if the header carries the anti-CSRF token of the session. Otherwise answers 403 and returns false. The token
+     * comes in a header because a JSON body cannot carry the form parameter that CsrfProtectionFilter reads.
+     */
+    private static boolean csrf( final HttpServletRequest req, final HttpServletResponse resp, final Session session ) throws IOException {
+        final String token = req.getHeader( CsrfProtectionFilter.ANTICSRF_PARAM );
+        // Constant time, so that the token cannot be guessed from the time of the answer
+        if( token != null && MessageDigest.isEqual( token.getBytes( StandardCharsets.UTF_8 ),
+                                                    session.antiCsrfToken().getBytes( StandardCharsets.UTF_8 ) ) ) {
+            return true;
+        }
+        error( resp, HttpServletResponse.SC_FORBIDDEN, "The anti-CSRF token is missing or not valid." );
+        return false;
+    }
+
+    private static boolean isJson( final HttpServletRequest req ) {
+        final String type = req.getContentType();
+        return type != null && type.split( ";", 2 )[ 0 ].trim().equalsIgnoreCase( "application/json" );
+    }
+
+    /** Returns the body as a JSON object, or null when it is not one. */
+    private static JsonNode body( final HttpServletRequest req ) throws IOException {
+        try( InputStream in = req.getInputStream() ) {
+            final JsonNode body = JSON.readTree( in );
+            return body != null && body.isObject() ? body : null;
+        } catch( final JacksonException e ) {
+            return null;
+        }
+    }
+
+    /** Returns the non-empty string of the field, or null when the body has no such field. */
+    private static String text( final JsonNode body, final String field ) {
+        final JsonNode value = body == null ? null : body.get( field );
+        return value != null && value.isString() && !value.asString().isEmpty() ? value.asString() : null;
     }
 
     private void search( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
@@ -533,6 +660,15 @@ public class ApiV1Servlet extends HttpServlet {
         AttachmentEntry( final Attachment attachment ) {
             this( attachment.getFileName(), number( attachment.getVersion() ), attachment.getSize(), attachment.getAuthor(),
                   instant( attachment.getLastModified() ) );
+        }
+    }
+
+    /** The session of the caller, and the token that its changes must send back. */
+    private record SessionInfo( String user, String name, boolean authenticated, List< String > roles, String csrfToken ) {
+
+        SessionInfo( final Session session ) {
+            this( session.getLoginPrincipal().getName(), session.getUserPrincipal().getName(), session.isAuthenticated(),
+                  Arrays.stream( session.getRoles() ).map( Principal::getName ).collect( Collectors.toList() ), session.antiCsrfToken() );
         }
     }
 

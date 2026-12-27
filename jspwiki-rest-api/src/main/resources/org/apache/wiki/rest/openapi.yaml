@@ -29,6 +29,8 @@ servers:
 security:
   - sessionCookie: []
 tags:
+  - name: Session
+    description: Who the caller is, and logging in and out.
   - name: Search
     description: Finding pages by text or by the start of their name.
   - name: Plugins
@@ -360,6 +362,54 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /session:
+    get:
+      operationId: getSession
+      tags: [Session]
+      summary: Tell who the caller is and give the token that requests with a session cookie must send back when they change something.
+      responses:
+        '200':
+          description: The session of the caller. An anonymous caller gets one too.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+  /login:
+    post:
+      operationId: login
+      tags: [Session]
+      summary: Authenticate with the user name and password of the wiki. The session cookie changes with the answer.
+      parameters:
+        - $ref: '#/components/parameters/csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          description: Authenticated. The answer carries the new token for later requests.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /logout:
+    post:
+      operationId: logout
+      tags: [Session]
+      summary: End the session. The caller is anonymous afterwards.
+      parameters:
+        - $ref: '#/components/parameters/csrf'
+      responses:
+        '204':
+          description: Logged out. Also the answer when the caller was not logged in.
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
   securitySchemes:
     sessionCookie:
@@ -367,6 +417,13 @@ components:
       in: cookie
       name: JSESSIONID
   parameters:
+    csrf:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      description: The anti-CSRF token of the session, as GET /session gives it. Every request that changes something must send it.
+      schema:
+        type: string
     name:
       name: name
       in: path
@@ -484,6 +541,35 @@ components:
         snip:
           type: string
           description: Example of the markup that inserts the plugin.
+    Session:
+      type: object
+      required: [user, name, authenticated, roles, csrfToken]
+      properties:
+        user:
+          type: string
+          description: Login name of the caller. Guest when the caller is anonymous.
+        name:
+          type: string
+          description: Name that the wiki records as the author of the changes of the caller.
+        authenticated:
+          type: boolean
+        roles:
+          type: array
+          items:
+            type: string
+        csrfToken:
+          type: string
+          description: Token that the header X-XSRF-TOKEN of the changes must carry.
+    Credentials:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
     Error:
       type: object
       required: [status, message]
@@ -519,6 +605,12 @@ components:
             $ref: '#/components/schemas/Error'
     InternalError:
       description: The request could not be served because of an error of the wiki.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: The caller is already in the state that the request would bring about, or the container does the login.
       content:
         application/json:
           schema:

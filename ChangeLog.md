@@ -16,6 +16,12 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+** 2026-12-27 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `GET /api/v1/session` tells who the caller is and gives the anti-CSRF token, and `POST /api/v1/login` and `POST /api/v1/logout` change the session with the same authentication as `Login.jsp` and `Logout.jsp`
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): the REST API checks the anti-CSRF token in the header `X-XSRF-TOKEN` on every request that changes something, and `CsrfProtectionFilter` leaves the requests for `/api/v1` to the servlet
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
