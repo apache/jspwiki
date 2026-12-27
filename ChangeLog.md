@@ -17,6 +17,11 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+** 2026-12-27 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* `BasicAttachmentProvider` now checks that a legacy fallback path for an attachment's directory stays inside its page's directory before asking the file system whether that path exists, instead of only checking the path it ends up returning
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
