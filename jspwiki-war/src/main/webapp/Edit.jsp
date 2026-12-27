@@ -67,7 +67,7 @@
     }
 
     // "edit" is also granted on a page that doesn't exist yet, so creating a new page needs createPages as well.
-    if( !wiki.getManager( PageManager.class ).wikiPageExists( wikiContext.getPage() )
+    if( !wiki.getManager( PageManager.class ).pageExists( wikiContext.getName() )
             && !wiki.getManager( AuthorizationManager.class ).checkPermission( wikiContext.getWikiSession(),
                     new WikiPermission( wikiContext.getPage().getWiki(), WikiPermission.CREATE_PAGES_ACTION ) ) ) {
         response.sendRedirect( wiki.getURL( ContextEnum.WIKI_LOGIN.getRequestContext(), wikiContext.getName(), null ) );

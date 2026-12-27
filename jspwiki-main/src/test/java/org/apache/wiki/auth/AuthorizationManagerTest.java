@@ -765,4 +765,24 @@ public class AuthorizationManagerTest
         Assertions.assertFalse( m_auth.checkPermission( session, createPages ), "Bob createPages" );
     }
 
+    /**
+     * PageManager#wikiPageExists(Page) also returns true for an attachment, unlike #pageExists(String), so
+     * Edit.jsp/Comment.jsp must use pageExists(String) when deciding whether createPages applies: a page name
+     * that collides with an existing attachment's name must not be treated as an existing page.
+     */
+    @Test
+    public void testPageExistsDoesNotTreatAnAttachmentNameAsAnExistingPage() throws Exception
+    {
+        final String pageName = "JIRA626Probe";
+        final String attachmentName = "a.txt";
+        final String combinedName = pageName + "/" + attachmentName;
+
+        m_engine.saveText( pageName, "content" );
+        m_engine.addAttachment( pageName, attachmentName, "data".getBytes() );
+
+        final PageManager pm = m_engine.getManager( PageManager.class );
+        Assertions.assertTrue( pm.wikiPageExists( combinedName ), "attachment is a wikiPage" );
+        Assertions.assertFalse( pm.pageExists( combinedName ), "attachment must not count as an existing page" );
+    }
+
 }
