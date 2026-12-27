@@ -28,6 +28,7 @@ servers:
   - url: /api/v1
 security:
   - sessionCookie: []
+  - apiToken: []
 tags:
   - name: Session
     description: Who the caller is, and logging in and out.
@@ -37,6 +38,8 @@ tags:
     description: The plugins the wiki offers.
   - name: Pages
     description: Reading pages, their history, attachments and references.
+  - name: Tokens
+    description: API tokens, which authenticate requests without a session cookie.
 paths:
   /search:
     get:
@@ -456,18 +459,64 @@ paths:
           description: Logged out. Also the answer when the caller was not logged in.
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /tokens:
+    get:
+      operationId: listTokens
+      tags: [Tokens]
+      summary: List the tokens of the caller that have not expired, newest first. Only the session cookie may ask. Answers 404 when the tokens are disabled.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { description: "The tokens, newest first.", content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Token' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: createToken
+      tags: [Tokens]
+      summary: Issue a token for the caller. The password of the caller must be given, and the answer is the only one with the text of the token. Only the session cookie may ask. Answers 404 when the tokens are disabled.
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/csrf' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NewToken' } } } }
+      responses:
+        '201': { description: "The token with its text.", content: { application/json: { schema: { $ref: '#/components/schemas/IssuedToken' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /tokens/{id}:
+    delete:
+      operationId: revokeToken
+      tags: [Tokens]
+      summary: Revoke a token of the caller. A token of someone else and a token that does not exist are both not found.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[0-9a-f]{16}$' } }
+        - { $ref: '#/components/parameters/csrf' }
+      responses:
+        '204': { description: Revoked. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
     sessionCookie:
       type: apiKey
       in: cookie
       name: JSESSIONID
+    apiToken:
+      type: http
+      scheme: bearer
+      description: 'A token made with POST /tokens. Sent as "Authorization: Bearer <token>". Accepted only under /api/v1.'
   parameters:
     csrf:
       name: X-XSRF-TOKEN
       in: header
       required: true
-      description: The anti-CSRF token of the session, as GET /session gives it. Every request that changes something must send it.
+      description: The anti-CSRF token of the session, as GET /session gives it. Every request that changes something with the session cookie must send it. A request with an API token does not need it.
       schema:
         type: string
     name:
@@ -631,6 +680,60 @@ components:
           type: string
           maxLength: 200
           description: Note on the change, kept with the version.
+    NewToken:
+      type: object
+      required: [label, password]
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Name of the token for the owner. Control characters are not valid.
+        password:
+          type: string
+          format: password
+          description: The current password of the caller.
+        scope:
+          type: string
+          enum: [read, write]
+          default: read
+          description: A read token may only be used for GET and HEAD requests.
+        expiresInDays:
+          type: integer
+          minimum: 1
+          default: 90
+          description: Days the token is valid for. At most the longest lifetime of the wiki, 365 by default.
+    Token:
+      type: object
+      required: [id, label, scope, created, expires]
+      properties:
+        id:
+          type: string
+          description: The public part of the token, sixteen lowercase hex digits.
+        label:
+          type: string
+        scope:
+          type: string
+          enum: [read, write]
+        created:
+          type: string
+          format: date-time
+        expires:
+          type: string
+          format: date-time
+        lastUsed:
+          type: string
+          format: date-time
+          description: When the token last authenticated a request. Absent if it never did.
+    IssuedToken:
+      allOf:
+        - $ref: '#/components/schemas/Token'
+        - type: object
+          required: [token]
+          properties:
+            token:
+              type: string
+              description: The token as the client must send it in the Authorization header. It is not returned again.
     Pending:
       type: object
       required: [status, message]

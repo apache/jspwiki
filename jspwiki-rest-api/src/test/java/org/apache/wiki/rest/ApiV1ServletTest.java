@@ -37,7 +37,11 @@ import org.apache.wiki.api.filters.BasePageFilter;
 import org.apache.wiki.attachment.AttachmentManager;
 import org.apache.wiki.auth.AuthenticationManager;
 import org.apache.wiki.auth.AuthorizationManager;
+import org.apache.wiki.auth.UserManager;
 import org.apache.wiki.auth.Users;
+import org.apache.wiki.auth.token.ApiTokenManager;
+import org.apache.wiki.auth.user.UserDatabase;
+import org.apache.wiki.auth.user.UserProfile;
 import org.apache.wiki.auth.permissions.PagePermission;
 import org.apache.wiki.auth.permissions.PermissionFactory;
 import org.apache.wiki.auth.permissions.WikiPermission;
@@ -66,6 +70,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -1348,6 +1353,288 @@ class ApiV1ServletTest {
         Assertions.assertEquals( 1, map( max, "schema" ).get( "minimum" ) );
     }
 
+    private static Properties tokensEnabled() {
+        final Properties props = new Properties();
+        props.setProperty( ApiTokenManager.PROP_ENABLED, "true" );
+        return props;
+    }
+
+    @Test
+    void aTokenIsIssuedWithItsTextAndTheContract() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = issue( request, Users.JANNE_PASS, "write" );
+
+        assertMatchesContract( "post", "/tokens", reply );
+        Assertions.assertEquals( 201, reply.status );
+        Assertions.assertTrue( reply.json().get( "token" ).asString().matches( "jwk_[0-9a-f]{16}_[0-9a-f]{64}" ) );
+        Assertions.assertEquals( "write", reply.json().get( "scope" ).asString() );
+    }
+
+    @Test
+    void theListOfTokensNeverHoldsTheSecret() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final String raw = issue( request, Users.JANNE_PASS, null ).json().get( "token" ).asString();
+
+        final Reply reply = call( read( request, "/tokens" ) );
+
+        assertMatchesContract( "get", "/tokens", reply );
+        Assertions.assertEquals( 1, reply.json().size() );
+        Assertions.assertEquals( "read", reply.json().get( 0 ).get( "scope" ).asString() );
+        Assertions.assertFalse( reply.json().get( 0 ).has( "token" ) );
+        Assertions.assertFalse( reply.body.toString().contains( raw.substring( raw.lastIndexOf( '_' ) + 1 ) ) );
+    }
+
+    @Test
+    void aBearerTokenAuthenticatesWithoutACookieAndNeverTouchesTheHttpSession() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        engine.saveText( "ApiTokenPage", "Text of the page." );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final String readToken = issue( request, Users.JANNE_PASS, "read" ).json().get( "token" ).asString();
+        final String writeToken = issue( request, Users.JANNE_PASS, "write" ).json().get( "token" ).asString();
+
+        final HttpServletRequest page = bearer( readToken, "GET", "/pages/ApiTokenPage" );
+        final Reply read = call( page );
+        assertMatchesContract( "get", "/pages/{name}", read );
+        Assertions.assertEquals( 200, read.status );
+
+        final HttpServletRequest who = bearer( readToken, "GET", "/session" );
+        final Reply session = call( who );
+        Assertions.assertEquals( Users.JANNE, session.json().get( "user" ).asString() );
+        Assertions.assertTrue( session.json().get( "authenticated" ).asBoolean() );
+
+        final HttpServletRequest save = put( bearer( writeToken, "PUT", "/pages/ApiTokenWritten" ), "/pages/ApiTokenWritten", null,
+                                             "Written with a token.", 0, null );
+        final Reply written = call( save );
+        assertMatchesContract( "put", "/pages/{name}", written );
+        Assertions.assertEquals( 201, written.status );
+        Assertions.assertEquals( Users.JANNE, written.json().get( "author" ).asString() );
+
+        for( final HttpServletRequest used : new HttpServletRequest[] { page, who, save } ) {
+            Mockito.verify( used, Mockito.never() ).getSession();
+            Mockito.verify( used, Mockito.never() ).getSession( Mockito.anyBoolean() );
+        }
+    }
+
+    @Test
+    void aReadTokenCannotChangeAPage() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final String raw = issue( request, Users.JANNE_PASS, "read" ).json().get( "token" ).asString();
+
+        final Reply reply = call( put( bearer( raw, "PUT", "/pages/ApiReadOnly" ), "/pages/ApiReadOnly", null, "text", 0, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 403, reply.status );
+        Assertions.assertFalse( engine.getManager( PageManager.class ).pageExists( "ApiReadOnly" ) );
+    }
+
+    @Test
+    void aRevokedTokenIsRefusedAtOnce() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        engine.saveText( "ApiRevoked", "Text." );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final Reply issued = issue( request, Users.JANNE_PASS, null );
+        final String raw = issued.json().get( "token" ).asString();
+        final String id = issued.json().get( "id" ).asString();
+        Assertions.assertEquals( 200, call( bearer( raw, "GET", "/pages/ApiRevoked" ) ).status );
+
+        final Reply missing = call( change( request, "DELETE", "/tokens/0123456789abcdef", token( request ), null, "" ) );
+        assertMatchesContract( "delete", "/tokens/{id}", missing );
+        Assertions.assertEquals( 404, missing.status );
+
+        final Reply revoked = call( change( request, "DELETE", "/tokens/" + id, token( request ), null, "" ) );
+        assertMatchesContract( "delete", "/tokens/{id}", revoked );
+        Assertions.assertEquals( 204, revoked.status );
+
+        final Reply after = call( bearer( raw, "GET", "/pages/ApiRevoked" ) );
+        assertMatchesContract( "get", "/pages/{name}", after );
+        Assertions.assertEquals( 401, after.status );
+        Assertions.assertEquals( "Bearer error=\"invalid_token\"", after.headers.get( "WWW-Authenticate" ) );
+    }
+
+    @Test
+    void aWrongPasswordIssuesNoTokenIs401() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = issue( request, "not the password", null );
+
+        assertMatchesContract( "post", "/tokens", reply );
+        Assertions.assertEquals( 401, reply.status );
+        Assertions.assertEquals( 0, call( read( request, "/tokens" ) ).json().size() );
+    }
+
+    @Test
+    void anOwnerWithoutAProfileGetsNoTokenIs409() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        engine.getManager( UserManager.class ).getUserDatabase().deleteByLoginName( Users.JANNE );
+
+        final Reply reply = issue( request, Users.JANNE_PASS, null );
+
+        assertMatchesContract( "post", "/tokens", reply );
+        Assertions.assertEquals( 409, reply.status );
+    }
+
+    @Test
+    void anOwnerHasAtMostTenLiveTokensIs409ForTheEleventh() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        for( int i = 0; i < ApiTokenManager.MAX_LIVE_TOKENS; i++ ) {
+            Assertions.assertEquals( 201, issue( request, Users.JANNE_PASS, null ).status );
+        }
+
+        final Reply reply = issue( request, Users.JANNE_PASS, null );
+
+        assertMatchesContract( "post", "/tokens", reply );
+        Assertions.assertEquals( 409, reply.status );
+    }
+
+    @Test
+    void theLifetimeMustBeBetweenOneDayAndTheLongestAllowedIs400Outside() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        for( final int days : new int[] { 0, 366 } ) {
+            final Map< String, Object > body = new HashMap<>();
+            body.put( "label", "test" );
+            body.put( "password", Users.JANNE_PASS );
+            body.put( "expiresInDays", days );
+            final Reply reply = issue( request, body );
+            assertMatchesContract( "post", "/tokens", reply );
+            Assertions.assertEquals( 400, reply.status );
+        }
+    }
+
+    @Test
+    void aMalformedAuthorizationHeaderIs401() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        for( final String header : new String[] { "Basic dXNlcjpwYXNz", "Bearer", "Bearer not-a-token", "" } ) {
+            final HttpServletRequest request = requestTo( "/session" );
+            Mockito.doReturn( header ).when( request ).getHeader( "Authorization" );
+
+            final Reply reply = call( request );
+
+            Assertions.assertEquals( 401, reply.status, header );
+        }
+    }
+
+    @Test
+    void withTheTokensDisabledThePathsAreNotFoundAndATokenIsRefused() throws Exception {
+        startEngine( null, "0" );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        Assertions.assertEquals( 404, issue( request, Users.JANNE_PASS, null ).status );
+        Assertions.assertEquals( 404, call( read( request, "/tokens" ) ).status );
+        Assertions.assertEquals( 404, call( change( request, "DELETE", "/tokens/0123456789abcdef", token( request ), null, "" ) ).status );
+        final String anyToken = "jwk_0123456789abcdef_" + "0".repeat( 64 );
+        Assertions.assertEquals( 401, call( bearer( anyToken, "GET", "/session" ) ).status );
+    }
+
+    @Test
+    void logoutWithATokenIs409AndTheTokenStillWorks() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final String raw = issue( request, Users.JANNE_PASS, "write" ).json().get( "token" ).asString();
+
+        final Reply reply = call( bearer( raw, "POST", "/logout" ) );
+
+        assertMatchesContract( "post", "/logout", reply );
+        Assertions.assertEquals( 409, reply.status );
+        Assertions.assertTrue( call( bearer( raw, "GET", "/session" ) ).json().get( "authenticated" ).asBoolean() );
+    }
+
+    @Test
+    void aTokenCannotManageTokensIs403() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final String raw = issue( request, Users.JANNE_PASS, null ).json().get( "token" ).asString();
+
+        final Reply created = call( change( bearer( raw, "POST", "/tokens" ), "POST", "/tokens", null, "application/json",
+                                            JSON.writeValueAsString( Map.of( "label", "x", "password", Users.JANNE_PASS ) ) ) );
+        assertMatchesContract( "post", "/tokens", created );
+        Assertions.assertEquals( 403, created.status );
+        Assertions.assertEquals( 403, call( bearer( raw, "GET", "/tokens" ) ).status );
+    }
+
+    @Test
+    void aTokenStopsWorkingWhenThePasswordChangesAndKeepsWorkingOtherwise() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        engine.saveText( "ApiPasswordPage", "Text." );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final String raw = issue( request, Users.JANNE_PASS, null ).json().get( "token" ).asString();
+        final UserDatabase database = engine.getManager( UserManager.class ).getUserDatabase();
+
+        final UserProfile profile = database.findByLoginName( Users.JANNE );
+        profile.setFullname( "Janne Changed" );
+        database.save( profile );
+        Assertions.assertEquals( 200, call( bearer( raw, "GET", "/pages/ApiPasswordPage" ) ).status );
+
+        // The change of the password must come in a later second than the issue of the token
+        Thread.sleep( 1_100 );
+        final UserProfile changed = database.findByLoginName( Users.JANNE );
+        changed.setPassword( "Changed.Password1" );
+        database.save( changed );
+        final Reply reply = call( bearer( raw, "GET", "/pages/ApiPasswordPage" ) );
+        assertMatchesContract( "get", "/pages/{name}", reply );
+        Assertions.assertEquals( 401, reply.status );
+    }
+
+    @Test
+    void aTokenStopsWorkingWhenTheProfileIsLocked() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        engine.saveText( "ApiLockedPage", "Text." );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final String raw = issue( request, Users.JANNE_PASS, null ).json().get( "token" ).asString();
+        final UserDatabase database = engine.getManager( UserManager.class ).getUserDatabase();
+        final UserProfile profile = database.findByLoginName( Users.JANNE );
+        profile.setLockExpiry( new Date( System.currentTimeMillis() + 3_600_000L ) );
+        database.save( profile );
+
+        final Reply reply = call( bearer( raw, "GET", "/pages/ApiLockedPage" ) );
+
+        assertMatchesContract( "get", "/pages/{name}", reply );
+        Assertions.assertEquals( 401, reply.status );
+    }
+
+    /** Issues a token for the caller, with the password and the scope given, and returns the answer. */
+    private Reply issue( final HttpServletRequest cookie, final String password, final String scope ) throws Exception {
+        final Map< String, Object > body = new HashMap<>();
+        body.put( "label", "test token" );
+        body.put( "password", password );
+        if( scope != null ) {
+            body.put( "scope", scope );
+        }
+        return issue( cookie, body );
+    }
+
+    private Reply issue( final HttpServletRequest cookie, final Map< String, Object > body ) throws Exception {
+        return call( change( cookie, "POST", "/tokens", token( cookie ), "application/json", JSON.writeValueAsString( body ) ) );
+    }
+
+    /** Returns a request that carries the token as its bearer credential and no session cookie. */
+    private HttpServletRequest bearer( final String raw, final String method, final String pathInfo ) {
+        final HttpServletRequest request = requestWith( method, pathInfo );
+        Mockito.doReturn( "Bearer " + raw ).when( request ).getHeader( "Authorization" );
+        return request;
+    }
+
     private void startEngine( final String policy ) {
         startEngine( policy, "0" );
     }
@@ -1401,6 +1688,10 @@ class ApiV1ServletTest {
         for( int i = 0; i < parameters.length; i += 2 ) {
             Mockito.doReturn( parameters[ i + 1 ] ).when( request ).getParameter( parameters[ i ] );
         }
+        final Map< String, Object > attributes = new HashMap<>();
+        Mockito.doAnswer( invocation -> attributes.get( invocation.getArgument( 0 ) ) ).when( request ).getAttribute( Mockito.anyString() );
+        Mockito.doAnswer( invocation -> attributes.put( invocation.getArgument( 0 ), invocation.getArgument( 1 ) ) )
+               .when( request ).setAttribute( Mockito.anyString(), Mockito.any() );
         return request;
     }
 
@@ -1461,6 +1752,10 @@ class ApiV1ServletTest {
     }
 
     private static void assertMatchesSchema( final Map< String, Object > schema, final JsonNode value, final String where ) {
+        if( schema.containsKey( "allOf" ) ) {
+            assertMatchesSchema( flatten( schema ), value, where );
+            return;
+        }
         switch( String.valueOf( schema.get( "type" ) ) ) {
             case "array":
                 Assertions.assertTrue( value.isArray(), where + " must be an array" );
@@ -1491,6 +1786,26 @@ class ApiV1ServletTest {
             default:
                 Assertions.fail( "the test does not know the type of " + where );
         }
+    }
+
+    /** Joins the parts of an allOf into one object schema, with the properties and the required fields of all of them. */
+    private static Map< String, Object > flatten( final Map< String, Object > schema ) {
+        final Map< String, Object > properties = new HashMap<>();
+        final List< Object > required = new ArrayList<>();
+        for( final Object part : list( schema, "allOf" ) ) {
+            final Map< String, Object > sub = resolve( part );
+            if( sub.containsKey( "properties" ) ) {
+                properties.putAll( map( sub, "properties" ) );
+            }
+            if( sub.containsKey( "required" ) ) {
+                required.addAll( list( sub, "required" ) );
+            }
+        }
+        final Map< String, Object > flat = new HashMap<>();
+        flat.put( "type", "object" );
+        flat.put( "properties", properties );
+        flat.put( "required", required );
+        return flat;
     }
 
     /** Turns the request into a change of the given path, with the anti-CSRF header, the content type and the body. */

@@ -28,6 +28,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.lucene.queryparser.classic.ParseException;
+import org.apache.wiki.WikiSession;
 import org.apache.wiki.api.core.Attachment;
 import org.apache.wiki.api.core.Context;
 import org.apache.wiki.api.core.ContextEnum;
@@ -48,6 +49,9 @@ import org.apache.wiki.attachment.AttachmentManager;
 import org.apache.wiki.attachment.AttachmentServlet;
 import org.apache.wiki.auth.login.CookieAssertionLoginModule;
 import org.apache.wiki.auth.login.CookieAuthenticationLoginModule;
+import org.apache.wiki.auth.token.ApiToken;
+import org.apache.wiki.auth.token.ApiTokenException;
+import org.apache.wiki.auth.token.ApiTokenManager;
 import org.apache.wiki.auth.permissions.PagePermission;
 import org.apache.wiki.auth.permissions.PermissionFactory;
 import org.apache.wiki.auth.permissions.WikiPermission;
@@ -80,7 +84,10 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -114,6 +121,14 @@ public class ApiV1Servlet extends HttpServlet {
     private static final String REFERENCES = "/references";
     private static final String HTML = "/html";
     private static final String DIFF = "/diff";
+    private static final String TOKENS = "/tokens";
+    private static final String AUTHORIZATION = "Authorization";
+    private static final Pattern BEARER = Pattern.compile( "(?i)bearer (\\S+)" );
+    private static final Pattern TOKEN_ID = Pattern.compile( "[0-9a-f]{16}" );
+    private static final Set< String > TOKEN_FIELDS = Set.of( "label", "password", "scope", "expiresInDays" );
+    private static final int MAX_LABEL = 100;
+    /** Lifetime of a token that does not say how long it lasts, in days. */
+    private static final int DEFAULT_TOKEN_DAYS = 90;
 
     private transient Engine engine;
 
@@ -122,6 +137,57 @@ public class ApiV1Servlet extends HttpServlet {
     public void init( final ServletConfig config ) throws ServletException {
         super.init( config );
         engine = Wiki.engine().find( config );
+    }
+
+    /**
+     * Authenticates a request that carries an API token before it is served. A request with a token that is not valid is refused, and
+     * is never served as the anonymous caller.
+     */
+    @Override
+    protected void service( final HttpServletRequest req, final HttpServletResponse resp ) throws ServletException, IOException {
+        if( req.getHeader( AUTHORIZATION ) != null && !authenticateByToken( req, resp ) ) {
+            return;
+        }
+        super.service( req, resp );
+    }
+
+    /**
+     * Resolves the token of the request to its owner and binds the session of the owner to the request. Answers 401 or 403, and returns
+     * false, when the token does not authenticate the request.
+     */
+    private boolean authenticateByToken( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
+        final ApiTokenManager tokens = engine.getManager( ApiTokenManager.class );
+        final String raw = tokens.isEnabled() ? bearerToken( req ) : null;
+        final ApiToken token = raw == null ? null : tokens.verify( raw );
+        if( token == null ) {
+            resp.setHeader( "WWW-Authenticate", "Bearer error=\"invalid_token\"" );
+            error( resp, HttpServletResponse.SC_UNAUTHORIZED, "The API token is not valid." );
+            return false;
+        }
+        if( token.scope() == ApiToken.Scope.READ && !"GET".equals( req.getMethod() ) && !"HEAD".equals( req.getMethod() ) ) {
+            error( resp, HttpServletResponse.SC_FORBIDDEN, "The token has the read scope, so it cannot change anything." );
+            return false;
+        }
+        try {
+            final Session session = tokens.session( token, raw );
+            if( session == null ) {
+                resp.setHeader( "WWW-Authenticate", "Bearer error=\"invalid_token\"" );
+                error( resp, HttpServletResponse.SC_UNAUTHORIZED, "The API token is not valid." );
+                return false;
+            }
+            WikiSession.bind( req, session );
+            return true;
+        } catch( final WikiSecurityException e ) {
+            LOG.error( "The login with an API token of the REST API failed", e );
+            error( resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The login failed." );
+            return false;
+        }
+    }
+
+    /** Returns the token of the Authorization header, or null when the header is not a bearer credential. */
+    private static String bearerToken( final HttpServletRequest req ) {
+        final Matcher matcher = BEARER.matcher( Objects.toString( req.getHeader( AUTHORIZATION ), "" ) );
+        return matcher.matches() ? matcher.group( 1 ) : null;
     }
 
     /** {@inheritDoc} */
@@ -140,6 +206,8 @@ public class ApiV1Servlet extends HttpServlet {
             pages( req, resp, path.substring( PAGES.length() ) );
         } else if( "/session".equals( path ) ) {
             json( resp, HttpServletResponse.SC_OK, new SessionInfo( Wiki.session().find( engine, req ) ) );
+        } else if( TOKENS.equals( path ) ) {
+            listTokens( req, resp );
         } else {
             error( resp, HttpServletResponse.SC_NOT_FOUND, "No such resource." );
         }
@@ -153,6 +221,20 @@ public class ApiV1Servlet extends HttpServlet {
             login( req, resp );
         } else if( "/logout".equals( path ) ) {
             logout( req, resp );
+        } else if( TOKENS.equals( path ) ) {
+            createToken( req, resp );
+        } else {
+            error( resp, HttpServletResponse.SC_NOT_FOUND, "No such resource." );
+        }
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    protected void doDelete( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
+        final String path = req.getPathInfo();
+        final String id = path != null && path.startsWith( TOKENS + "/" ) ? path.substring( TOKENS.length() + 1 ) : "";
+        if( TOKEN_ID.matcher( id ).matches() ) {
+            revokeToken( req, resp, id );
         } else {
             error( resp, HttpServletResponse.SC_NOT_FOUND, "No such resource." );
         }
@@ -340,10 +422,14 @@ public class ApiV1Servlet extends HttpServlet {
 
     /** Ends the session of the caller, as Logout.jsp does. */
     private void logout( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
+        // A token has no session to end: AuthenticationManager.logout would end the HTTP session, which a token does not have
+        if( req.getHeader( AUTHORIZATION ) != null ) {
+            error( resp, HttpServletResponse.SC_CONFLICT, "An API token is not a session. Revoke it with DELETE /tokens/{id}." );
+            return;
+        }
         if( !csrf( req, resp, Wiki.session().find( engine, req ) ) ) {
             return;
         }
-        // A caller resolved from an API token would get 409 here, once there are tokens
         engine.getManager( AuthenticationManager.class ).logout( req );
         CookieAssertionLoginModule.clearUserCookie( resp );
         CookieAuthenticationLoginModule.clearLoginCookie( engine, req, resp );
@@ -355,6 +441,10 @@ public class ApiV1Servlet extends HttpServlet {
      * comes in a header because a JSON body cannot carry the form parameter that CsrfProtectionFilter reads.
      */
     private static boolean csrf( final HttpServletRequest req, final HttpServletResponse resp, final Session session ) throws IOException {
+        // A bearer token is sent by the code of the client and never attached by the browser, so no cross-site request carries it
+        if( req.getHeader( AUTHORIZATION ) != null ) {
+            return true;
+        }
         final String token = req.getHeader( CsrfProtectionFilter.ANTICSRF_PARAM );
         // Constant time, so that the token cannot be guessed from the time of the answer
         if( token != null && MessageDigest.isEqual( token.getBytes( StandardCharsets.UTF_8 ),
@@ -363,6 +453,152 @@ public class ApiV1Servlet extends HttpServlet {
         }
         error( resp, HttpServletResponse.SC_FORBIDDEN, "The anti-CSRF token is missing or not valid." );
         return false;
+    }
+
+    /** Lists the tokens of the caller, newest first. */
+    private void listTokens( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
+        final ApiTokenManager tokens = enabledTokens( resp );
+        final Session session = tokens == null ? null : managing( req, resp );
+        if( session != null ) {
+            json( resp, HttpServletResponse.SC_OK, tokens.list( session.getLoginPrincipal().getName() ).stream().map( TokenEntry::new )
+                                                       .collect( Collectors.toList() ) );
+        }
+    }
+
+    /** Issues a token for the caller, with the password of the caller, and answers with its text, which is never sent again. */
+    private void createToken( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
+        final ApiTokenManager tokens = enabledTokens( resp );
+        final Session session = tokens == null ? null : managing( req, resp );
+        if( session == null || !csrf( req, resp, session ) ) {
+            return;
+        }
+        if( !isJson( req ) ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The content type must be application/json." );
+            return;
+        }
+        final byte[] bytes = bytes( req, resp, MAX_SMALL_BODY );
+        if( bytes == null ) {
+            return;
+        }
+        final JsonNode body = body( bytes );
+        if( body == null || !knownFields( body ) ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The body must have the label and the password, and may have the scope and the expiresInDays." );
+            return;
+        }
+        final String label = text( body, "label" );
+        final String password = text( body, "password" );
+        if( label == null || label.codePointCount( 0, label.length() ) > MAX_LABEL || label.chars().anyMatch( Character::isISOControl ) ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The label must be between 1 and 100 characters and have no control character." );
+            return;
+        }
+        if( password == null ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The body needs the password of the caller." );
+            return;
+        }
+        final ApiToken.Scope scope = scope( body );
+        if( scope == null ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The scope must be read or write." );
+            return;
+        }
+        final int days = days( body, tokens );
+        if( days == 0 ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The expiresInDays must be a whole number from 1 to " + tokens.maxLifetimeDays() + "." );
+            return;
+        }
+
+        try {
+            json( resp, HttpServletResponse.SC_CREATED, new IssuedTokenEntry( tokens.issue( session, password, label, scope, days ) ) );
+        } catch( final ApiTokenException e ) {
+            switch( e.getReason() ) {
+                case WRONG_PASSWORD -> {
+                    LOG.info( "Token refused for {}: the password is not valid", session.getLoginPrincipal().getName() );
+                    error( resp, HttpServletResponse.SC_UNAUTHORIZED, "The password is not valid." );
+                }
+                case LOCKED -> error( resp, HttpServletResponse.SC_FORBIDDEN, "The profile is locked." );
+                case NO_PROFILE -> error( resp, HttpServletResponse.SC_CONFLICT, "The caller has no profile in the user database, so it has no tokens." );
+                case TOO_MANY -> error( resp, HttpServletResponse.SC_CONFLICT, "The caller has " + ApiTokenManager.MAX_LIVE_TOKENS + " tokens already." );
+                default -> {
+                    LOG.error( "The token of the REST API could not be issued", e );
+                    error( resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The token could not be saved." );
+                }
+            }
+        }
+    }
+
+    /** Revokes a token of the caller. A token of someone else is not found, as a token that does not exist is not found. */
+    private void revokeToken( final HttpServletRequest req, final HttpServletResponse resp, final String id ) throws IOException {
+        final ApiTokenManager tokens = enabledTokens( resp );
+        final Session session = tokens == null ? null : managing( req, resp );
+        if( session == null || !csrf( req, resp, session ) ) {
+            return;
+        }
+        try {
+            if( tokens.revoke( session.getLoginPrincipal().getName(), id ) ) {
+                resp.setStatus( HttpServletResponse.SC_NO_CONTENT );
+            } else {
+                error( resp, HttpServletResponse.SC_NOT_FOUND, "The token does not exist." );
+            }
+        } catch( final ApiTokenException e ) {
+            LOG.error( "The token of the REST API could not be revoked", e );
+            error( resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The token could not be revoked." );
+        }
+    }
+
+    /** Returns the token manager when the tokens are enabled, and answers 404 and returns null when they are not. */
+    private ApiTokenManager enabledTokens( final HttpServletResponse resp ) throws IOException {
+        final ApiTokenManager tokens = engine.getManager( ApiTokenManager.class );
+        if( !tokens.isEnabled() ) {
+            error( resp, HttpServletResponse.SC_NOT_FOUND, "No such resource." );
+            return null;
+        }
+        return tokens;
+    }
+
+    /**
+     * Returns the session of the caller that may manage its tokens. Only the session cookie may do that, so a token that leaks cannot mint
+     * or revoke tokens. Answers 403 or 401 and returns null otherwise.
+     */
+    private Session managing( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
+        if( req.getHeader( AUTHORIZATION ) != null ) {
+            error( resp, HttpServletResponse.SC_FORBIDDEN, "A token cannot manage tokens." );
+            return null;
+        }
+        final Session session = Wiki.session().find( engine, req );
+        if( !session.isAuthenticated() ) {
+            error( resp, HttpServletResponse.SC_UNAUTHORIZED, "Authentication is required." );
+            return null;
+        }
+        return session;
+    }
+
+    private static boolean knownFields( final JsonNode body ) {
+        for( final String field : body.propertyNames() ) {
+            if( !TOKEN_FIELDS.contains( field ) ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Returns the scope of the body, read when it is absent, and null when it is neither read nor write. */
+    private static ApiToken.Scope scope( final JsonNode body ) {
+        final JsonNode value = body.get( "scope" );
+        if( value == null ) {
+            return ApiToken.Scope.READ;
+        }
+        final String name = value.isString() ? value.asString() : "";
+        return ApiToken.Scope.READ.value().equals( name ) ? ApiToken.Scope.READ
+             : ApiToken.Scope.WRITE.value().equals( name ) ? ApiToken.Scope.WRITE : null;
+    }
+
+    /** Returns the lifetime of the body in days, and 0 when it is not a whole number from 1 to the longest lifetime allowed. */
+    private static int days( final JsonNode body, final ApiTokenManager tokens ) {
+        final JsonNode value = body.get( "expiresInDays" );
+        if( value == null ) {
+            return Math.min( DEFAULT_TOKEN_DAYS, tokens.maxLifetimeDays() );
+        }
+        final boolean whole = value.isIntegralNumber() && value.canConvertToInt();
+        return whole && value.asInt() >= 1 && value.asInt() <= tokens.maxLifetimeDays() ? value.asInt() : 0;
     }
 
     private static boolean isJson( final HttpServletRequest req ) {
@@ -872,6 +1108,24 @@ public class ApiV1Servlet extends HttpServlet {
         SessionInfo( final Session session ) {
             this( session.getLoginPrincipal().getName(), session.getUserPrincipal().getName(), session.isAuthenticated(),
                   Arrays.stream( session.getRoles() ).map( Principal::getName ).collect( Collectors.toList() ), session.antiCsrfToken() );
+        }
+    }
+
+    /** An API token of the caller, without its secret. */
+    private record TokenEntry( String id, String label, String scope, String created, String expires, String lastUsed ) {
+
+        TokenEntry( final ApiToken token ) {
+            this( token.id(), token.label(), token.scope().value(), token.created().toString(), token.expires().toString(),
+                  token.lastUsed() == null ? null : token.lastUsed().toString() );
+        }
+    }
+
+    /** An API token as it is issued. Its text is in this answer only. */
+    private record IssuedTokenEntry( String id, String label, String scope, String created, String expires, String lastUsed, String token ) {
+
+        IssuedTokenEntry( final ApiTokenManager.IssuedToken issued ) {
+            this( issued.token().id(), issued.token().label(), issued.token().scope().value(), issued.token().created().toString(),
+                  issued.token().expires().toString(), null, issued.raw() );
         }
     }
 
