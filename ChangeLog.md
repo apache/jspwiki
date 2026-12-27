@@ -22,6 +22,8 @@ under the License.
 * [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `GET /api/v1/session` tells who the caller is and gives the anti-CSRF token, and `POST /api/v1/login` and `POST /api/v1/logout` change the session with the same authentication as `Login.jsp` and `Logout.jsp`
 * [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): the REST API checks the anti-CSRF token in the header `X-XSRF-TOKEN` on every request that changes something, and `CsrfProtectionFilter` leaves the requests for `/api/v1` to the servlet
 * [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `PUT /api/v1/pages/{name}` creates a page or saves a new version of it for authenticated callers, with the permissions and the save of `Edit.jsp`, and a `baseVersion` that must be the current version of the page
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `POST /api/v1/tokens` issues an API token for the caller after its password is checked, `GET /api/v1/tokens` lists the tokens and `DELETE /api/v1/tokens/{id}` revokes one. Tokens are off by default (`jspwiki.api.tokens.enabled`), expire, and authenticate the REST API with the header `Authorization: Bearer` instead of the session cookie
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): the lifetime of an API token is at most `jspwiki.api.tokens.maxLifetimeDays` days, 365 by default
 
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
