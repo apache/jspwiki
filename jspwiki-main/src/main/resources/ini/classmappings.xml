@@ -72,6 +72,10 @@
     <mappedClass>org.apache.wiki.auth.DefaultAuthenticationManager</mappedClass>
   </mapping>
   <mapping>
+    <requestedClass>org.apache.wiki.auth.token.ApiTokenManager</requestedClass>
+    <mappedClass>org.apache.wiki.auth.token.DefaultApiTokenManager</mappedClass>
+  </mapping>
+  <mapping>
     <requestedClass>org.apache.wiki.auth.AuthorizationManager</requestedClass>
     <mappedClass>org.apache.wiki.auth.DefaultAuthorizationManager</mappedClass>
   </mapping>

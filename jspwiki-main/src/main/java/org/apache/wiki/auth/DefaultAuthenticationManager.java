@@ -27,6 +27,7 @@ import org.apache.wiki.api.spi.Wiki;
 import org.apache.wiki.auth.authorize.WebAuthorizer;
 import org.apache.wiki.auth.authorize.WebContainerAuthorizer;
 import org.apache.wiki.auth.login.AnonymousLoginModule;
+import org.apache.wiki.auth.login.ApiTokenLoginModule;
 import org.apache.wiki.auth.login.CookieAssertionLoginModule;
 import org.apache.wiki.auth.login.CookieAuthenticationLoginModule;
 import org.apache.wiki.auth.login.UserDatabaseLoginModule;
@@ -62,6 +63,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.wiki.WikiContext;
 import org.apache.wiki.WikiSession;
+import org.apache.wiki.auth.token.ApiTokenFormat;
 import org.apache.wiki.auth.user.UserDatabase;
 import org.apache.wiki.auth.user.UserProfile;
 import java.util.concurrent.locks.ReentrantLock;
@@ -299,14 +301,7 @@ public class DefaultAuthenticationManager implements AuthenticationManager {
                 return false;
             }
             rotateSessionAfterAuthentication( request, session );
-            fireEvent(WikiSecurityEvent.LOGIN_AUTHENTICATED, getLoginPrincipal( principals ), session, request );
-            for ( final Principal principal : principals ) {
-                fireEvent( WikiSecurityEvent.PRINCIPAL_ADD, principal, session, request );
-            }
-
-            // Add all appropriate Authorizer roles
-            injectAuthorizerRoles( session, m_engine.getManager( AuthorizationManager.class ).getAuthorizer(), null );
-
+            establish( session, principals, request );
             return true;
         }
         // The login module only says that the account is locked to someone who knew the password
@@ -317,6 +312,46 @@ public class DefaultAuthenticationManager implements AuthenticationManager {
             session.addMessage( "login", rb.getString( "login.error.accountLocked" ) );
         }
         return false;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Leaves the HTTP session alone, as a token request has none of its own.
+     */
+    @Override
+    public boolean login( final Session session, final String apiToken ) throws WikiSecurityException {
+        final String[] parts = ApiTokenFormat.split( apiToken );
+        if( session == null || parts == null ) {
+            return false;
+        }
+        final CallbackHandler handler = new WikiCallbackHandler( m_engine, null, parts[ 0 ], parts[ 1 ] );
+        final Set< Principal > principals = doJAASLogin( ApiTokenLoginModule.class, handler, EMPTY_MAP );
+        if( principals.isEmpty() ) {
+            return false;
+        }
+        establish( session, principals, null );
+        return true;
+    }
+
+    /**
+     * Makes the session authenticated as the principals of a successful login: the login principal, the roles of the authorizer and
+     * the principals of the user and its groups follow from the events.
+     *
+     * @param session the session that logs in
+     * @param principals the principals the login module committed
+     * @param request the request of the login, or {@code null}
+     * @throws WikiSecurityException if the authorizer cannot be obtained
+     */
+    private void establish( final Session session, final Set< Principal > principals, final HttpServletRequest request )
+        throws WikiSecurityException {
+        fireEvent( WikiSecurityEvent.LOGIN_AUTHENTICATED, getLoginPrincipal( principals ), session, request );
+        for( final Principal principal : principals ) {
+            fireEvent( WikiSecurityEvent.PRINCIPAL_ADD, principal, session, request );
+        }
+
+        // Add all appropriate Authorizer roles
+        injectAuthorizerRoles( session, m_engine.getManager( AuthorizationManager.class ).getAuthorizer(), null );
     }
 
     /**

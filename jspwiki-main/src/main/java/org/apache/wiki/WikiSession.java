@@ -65,6 +65,9 @@ public class WikiSession implements Session {
 
     private static final String ALL = "*";
 
+    /** The request attribute that holds the session bound by {@link #bind(HttpServletRequest, Session)}. */
+    private static final String BOUND_SESSION_ATTRIBUTE = WikiSession.class.getName() + ".boundSession";
+
     private static final ThreadLocal< Session > c_guestSession = new ThreadLocal<>();
 
     private final Subject m_subject = new Subject();
@@ -503,6 +506,12 @@ public class WikiSession implements Session {
             return staticGuestSession( engine );
         }
 
+        // A request authenticated by an API token has its session bound, and gets no HTTP session
+        final Object bound = request.getAttribute( BOUND_SESSION_ATTRIBUTE );
+        if( bound instanceof Session ) {
+            return ( Session )bound;
+        }
+
         // Look for a WikiSession associated with the user's Http Session and create one if it isn't there yet.
         final HttpSession session = request.getSession();
         final SessionMonitor monitor = SessionMonitor.getInstance( engine );
@@ -523,6 +532,29 @@ public class WikiSession implements Session {
         }
         
         return wikiSession;
+    }
+
+    /**
+     * Makes the session the one of the request for every later lookup in it. The session is not kept in the HTTP session, so the
+     * identity of a request authenticated by an API token does not reach the cookie of the client.
+     *
+     * @param request the request that was authenticated
+     * @param session the session that the request authenticates as
+     * @since 3.0.4
+     */
+    public static void bind( final HttpServletRequest request, final Session session ) {
+        request.setAttribute( BOUND_SESSION_ATTRIBUTE, session );
+    }
+
+    /**
+     * Tells whether the session of the request was bound by {@link #bind(HttpServletRequest, Session)}.
+     *
+     * @param request the request
+     * @return {@code true} if the request was authenticated by an API token
+     * @since 3.0.4
+     */
+    public static boolean isBound( final HttpServletRequest request ) {
+        return request.getAttribute( BOUND_SESSION_ATTRIBUTE ) != null;
     }
 
     /**

@@ -230,7 +230,7 @@ public class WikiContext implements Context, Command {
         }
 
         // Debugging...
-        final HttpSession session = ( request == null ) ? null : request.getSession( false );
+        final HttpSession session = request == null || WikiSession.isBound( request ) ? null : request.getSession( false );
         final String sid = session == null ? "(null)" : session.getId();
         LOG.debug( "Creating WikiContext for session ID={}; target={}", sid, getName() );
 

@@ -29,6 +29,7 @@ import org.apache.wiki.api.exceptions.ProviderException;
 import org.apache.wiki.api.exceptions.WikiException;
 import org.apache.wiki.attachment.AttachmentManager;
 import org.apache.wiki.auth.AuthenticationManager;
+import org.apache.wiki.auth.token.ApiTokenManager;
 import org.apache.wiki.auth.AuthorizationManager;
 import org.apache.wiki.auth.UserManager;
 import org.apache.wiki.auth.acl.AclManager;
@@ -306,6 +307,7 @@ public class WikiEngine implements Engine {
             initComponent( VariableManager.class, props );
             initComponent( SearchManager.class, this, props );
             initComponent( AuthenticationManager.class );
+            initComponent( ApiTokenManager.class, this, props );
             initComponent( AuthorizationManager.class );
             initComponent( UserManager.class );
             initComponent( GroupManager.class );

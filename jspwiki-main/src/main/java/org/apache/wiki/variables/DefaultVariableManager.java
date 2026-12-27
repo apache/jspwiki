@@ -18,6 +18,7 @@
  */
 package org.apache.wiki.variables;
 
+import org.apache.wiki.WikiSession;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.wiki.api.Release;
@@ -196,7 +197,8 @@ public class DefaultVariableManager implements VariableManager {
             //  Well, I guess it wasn't a final straw.  We also allow variables from the session and the request (in this order).
             //
             final HttpServletRequest req = context.getHttpRequest();
-            if( req != null && req.getSession() != null ) {
+            // A request authenticated by an API token has no HTTP session, and its session attributes are not read
+            if( req != null && !WikiSession.isBound( req ) && req.getSession() != null ) {
                 final HttpSession session = req.getSession();
 
                 try {

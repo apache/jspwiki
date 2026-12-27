@@ -123,6 +123,18 @@ public interface AuthenticationManager extends Initializable {
     boolean login( Session session, HttpServletRequest request, String username, String password ) throws WikiSecurityException;
 
     /**
+     * Logs in the session with an API token. The token is the only proof of identity, and the HTTP session of the caller is not
+     * touched: the session is not rotated, so the identity of the token does not reach the cookie of the client.
+     *
+     * @param session the wiki session to log in; may not be <code>null</code>.
+     * @param apiToken the token as the client sent it
+     * @return true, if the token is valid
+     * @throws org.apache.wiki.auth.WikiSecurityException if the login fails with an error
+     * @since 3.0.4
+     */
+    boolean login( Session session, String apiToken ) throws WikiSecurityException;
+
+    /**
      * Logs the user out by retrieving the Session associated with the HttpServletRequest and unbinding all of the Subject's Principals,
      * except for {@link Role#ALL}, {@link Role#ANONYMOUS}. is a cheap-and-cheerful way to do it without invoking JAAS LoginModules.
      * The logout operation will also flush the JSESSIONID cookie from the user's browser session, if it was set.
