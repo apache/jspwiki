@@ -17,6 +17,11 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+** 2026-12-27 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-626](https://issues.apache.org/jira/browse/JSPWIKI-626) Edit.jsp now also checks the createPages WikiPermission when the requested page does not exist yet, instead of only the edit PagePermission
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
