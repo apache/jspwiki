@@ -22,6 +22,7 @@ under the License.
 * _2.12.8-git-01_
 
 * [JSPWIKI-1439](https://issues.apache.org/jira/browse/JSPWIKI-1439) see jira for details
+* [JSPWIKI-626](https://issues.apache.org/jira/browse/JSPWIKI-626): `Edit.jsp` and `Comment.jsp` now additionally require the `createPages` permission when the target page does not exist yet, instead of relying solely on `edit`/`comment`
 
 **2026-11-20 Arturo Bernal (abernal AT apache DOT org)**
 
