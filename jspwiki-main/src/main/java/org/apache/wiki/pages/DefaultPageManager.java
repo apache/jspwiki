@@ -535,7 +535,7 @@ public class DefaultPageManager implements PageManager {
 
     @Override
     public String getPureText(WLR locator) {
-        LOG.info("getPureText " + locator.toString());
+        LOG.debug("getPureText " + locator.toString());
 
         String result = null;
         try {
@@ -558,10 +558,8 @@ public class DefaultPageManager implements PageManager {
 
     @Override
     public Page getPage(WLR locator) {
-        LOG.info("GetPage " + locator.toString());
-        if ("Main".equals(locator.getPageName()) && "global".equals(locator.getSpace())) {
-            LOG.info("ACK", new Exception());
-        }
+        LOG.debug("GetPage " + locator.toString());
+      
          try {
             Page p = getPageInfo( locator );
             if( p == null ) {
@@ -581,7 +579,7 @@ public class DefaultPageManager implements PageManager {
         if( locator==null || locator.getPageName() == null || locator.getPageName().isEmpty() ) {
             throw new ProviderException( "Illegal page name '" + locator + "'" );
         }
-        LOG.info("getPageInfo " + locator.toString());
+        LOG.debug("getPageInfo " + locator.toString());
 
 
         Page page;
@@ -666,11 +664,9 @@ public class DefaultPageManager implements PageManager {
         if (locator == null || locator.getPageName() == null || locator.getPageName().isEmpty()) {
             throw new ProviderException( "Illegal page name" );
         }
-        LOG.info("getPageText " + locator.toString());
+        LOG.debug("getPageText " + locator);
         String text;
-        if (locator.getPageName().equals("Main") && locator.getSpace().equals(WLR.GLOAL_SPACE)) {
-            LOG.warn("ACK2 " + locator, new Exception());
-        }
+        
 
         try {
             text = m_provider.getPageText( locator );
@@ -682,7 +678,7 @@ public class DefaultPageManager implements PageManager {
             final Page p = m_provider.getPageInfo( locator );
 
             m_engine.getManager( ReferenceManager.class ).updateReferences( p );
-            fireEvent( WikiPageEvent.PAGE_REINDEX, p.getName() );
+            fireEvent( WikiPageEvent.PAGE_REINDEX, locator );
             text = m_provider.getPageText( locator );
         }
 
