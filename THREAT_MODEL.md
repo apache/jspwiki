@@ -362,7 +362,8 @@ when the owner's profile is locked, or the password of the owner changes or expi
 `apitokens.json` in the work directory, written owner-only where the file system has POSIX permissions.
 A revocation that cannot be written to that file holds until the wiki restarts, is logged as an error,
 and is answered with 500 so that the owner sends it again. A token is never sent by the browser on its
-own, so a request with a valid token skips the anti-CSRF check; any other `Authorization` header does not.
+own, so a request with a valid token skips the anti-CSRF check; any other `Authorization` header does not,
+and while the tokens are off the header is not read at all.
 
 ## §13 Triage dispositions
 

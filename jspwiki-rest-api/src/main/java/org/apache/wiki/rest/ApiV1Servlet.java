@@ -142,11 +142,12 @@ public class ApiV1Servlet extends HttpServlet {
 
     /**
      * Authenticates a request that carries an API token before it is served. A request with a token that is not valid is refused, and
-     * is never served as the anonymous caller.
+     * is never served as the anonymous caller. While the tokens are disabled the Authorization header is not read, as it then belongs
+     * to the container or to a proxy in front of it.
      */
     @Override
     protected void service( final HttpServletRequest req, final HttpServletResponse resp ) throws ServletException, IOException {
-        final String raw = bearerToken( req );
+        final String raw = engine.getManager( ApiTokenManager.class ).isEnabled() ? bearerToken( req ) : null;
         if( raw != null && !authenticateByToken( req, resp, raw ) ) {
             return;
         }
@@ -159,7 +160,7 @@ public class ApiV1Servlet extends HttpServlet {
      */
     private boolean authenticateByToken( final HttpServletRequest req, final HttpServletResponse resp, final String raw ) throws IOException {
         final ApiTokenManager tokens = engine.getManager( ApiTokenManager.class );
-        final ApiToken token = tokens.isEnabled() ? tokens.verify( raw ) : null;
+        final ApiToken token = tokens.verify( raw );
         if( token == null ) {
             resp.setHeader( "WWW-Authenticate", "Bearer error=\"invalid_token\"" );
             error( resp, HttpServletResponse.SC_UNAUTHORIZED, "The API token is not valid." );

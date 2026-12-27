@@ -512,7 +512,7 @@ components:
     apiToken:
       type: http
       scheme: bearer
-      description: 'A token made with POST /tokens. Sent as "Authorization: Bearer <token>". Accepted only under /api/v1. While the tokens are enabled every bearer credential is taken for a token, and one that is not valid is answered with 401 on any path.'
+      description: 'A token made with POST /tokens. Sent as "Authorization: Bearer <token>". Accepted only under /api/v1. While the tokens are enabled every bearer credential is taken for a token, and one that is not valid is answered with 401 on any path. While they are disabled the header is not read.'
   parameters:
     csrf:
       name: X-XSRF-TOKEN

@@ -1551,7 +1551,7 @@ class ApiV1ServletTest {
     }
 
     @Test
-    void withTheTokensDisabledThePathsAreNotFoundAndATokenIsRefused() throws Exception {
+    void withTheTokensDisabledThePathsAreNotFoundAndTheAuthorizationHeaderIsNotRead() throws Exception {
         startEngine( null, "0" );
         final HttpServletRequest request = requestTo( "/session" );
         login( request, Users.JANNE, Users.JANNE_PASS );
@@ -1559,8 +1559,10 @@ class ApiV1ServletTest {
         Assertions.assertEquals( 404, issue( request, Users.JANNE_PASS, null ).status );
         Assertions.assertEquals( 404, call( read( request, "/tokens" ) ).status );
         Assertions.assertEquals( 404, call( change( request, "DELETE", "/tokens/0123456789abcdef", token( request ), null, "" ) ).status );
-        final String anyToken = "jwk_0123456789abcdef_" + "0".repeat( 64 );
-        Assertions.assertEquals( 401, call( bearer( anyToken, "GET", "/session" ) ).status );
+        // The bearer credential may be the one of a proxy in front of the wiki, so the caller is the one of the cookie
+        final Reply reply = call( bearer( "jwk_0123456789abcdef_" + "0".repeat( 64 ), "GET", "/session" ) );
+        Assertions.assertEquals( 200, reply.status );
+        Assertions.assertFalse( reply.json().get( "authenticated" ).asBoolean() );
     }
 
     @Test
