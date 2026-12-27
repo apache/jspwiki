@@ -312,6 +312,7 @@ public class WeblogPlugin implements Plugin, ParserStagePlugin {
         //
         final Context entryCtx = context.clone();
         entryCtx.setPage( entry );
+        entryCtx.setRealPage( entry );
 
         String html = engine.getManager( RenderingManager.class ).getHTML( entryCtx, engine.getManager( PageManager.class ).getPage( entry.getName() ) );
 
@@ -362,6 +363,7 @@ public class WeblogPlugin implements Plugin, ParserStagePlugin {
         String author = entry.getAuthor();
 
         if( author != null ) {
+            author = TextUtil.replaceEntities( author );
             if( engine.getManager( PageManager.class ).wikiPageExists(author) ) {
                 author = "<a href=\""+entryCtx.getURL( ContextEnum.PAGE_VIEW.getRequestContext(), author )+"\">"+engine.getManager( RenderingManager.class ).beautifyTitle(author)+"</a>";
             }

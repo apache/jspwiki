@@ -125,7 +125,7 @@ public class CookieAssertionLoginModule extends AbstractLoginModule {
      *  @param response The Servlet response
      *  @param name     The name to write into the cookie.
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     public static void setUserCookie( final HttpServletResponse response, String name ) {
         name = TextUtil.urlEncodeUTF8( name );
         final Cookie userId = new Cookie( PREFS_COOKIE_NAME, name );

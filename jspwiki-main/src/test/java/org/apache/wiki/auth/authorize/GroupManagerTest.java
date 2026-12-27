@@ -276,4 +276,42 @@ public class GroupManagerTest
         Assertions.assertEquals( "Admin", m_groupMgr.parseGroup( "Admin", "Administrator", true ).getName() );
     }
 
+    @Test
+    public void testUserWithoutPrivilegesCannotHijackTheAdminGroupViaSetGroup() throws Exception
+    {
+        // other tests rely on a pre-existing Admin group, so it is only created, and later deleted, when it is missing
+        Group created = null;
+        try {
+            m_groupMgr.getGroup( "Admin" );
+        } catch( final NoSuchPrincipalException e ) {
+            created = m_groupMgr.parseGroup( "Admin", "Administrator", true );
+            m_groupMgr.setGroup( m_session, created );
+        }
+
+        try {
+            final Session janne = WikiSessionTest.authenticatedSession( m_engine, Users.JANNE, Users.JANNE_PASS );
+            Assertions.assertFalse( m_groupMgr.isUserInRole( janne, new GroupPrincipal( "Admin" ) ) );
+
+            // Simulate what EditGroup.jsp does once it has a populated Group: parseGroup(context, false), then setGroup.
+            // A non-member must not be able to overwrite the Admin group's membership this way.
+            final Group hijacked = m_groupMgr.parseGroup( "Admin", Users.JANNE, false );
+            Assertions.assertThrows( WikiSecurityException.class, () -> m_groupMgr.setGroup( janne, hijacked ) );
+            Assertions.assertFalse( m_groupMgr.getGroup( "Admin" ).isMember( new WikiPrincipal( Users.JANNE ) ) );
+        } finally {
+            if( created != null ) {
+                m_groupMgr.getGroupDatabase().delete( created );
+            }
+        }
+    }
+
+    @Test
+    public void testGroupMemberCanStillEditTheirOwnGroupViaSetGroup() throws Exception
+    {
+        final Session bob = WikiSessionTest.authenticatedSession( m_engine, Users.BOB, Users.BOB_PASS );
+        final Group group = m_groupMgr.parseGroup( "Test2", "Bob \n Charlie", false );
+
+        Assertions.assertDoesNotThrow( () -> m_groupMgr.setGroup( bob, group ) );
+        Assertions.assertTrue( m_groupMgr.getGroup( "Test2" ).isMember( new WikiPrincipal( "Charlie" ) ) );
+    }
+
 }

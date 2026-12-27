@@ -95,4 +95,17 @@ public class WeblogPluginTest {
         Assertions.assertFalse( res.contains( "<script>alert(document.cookie)</script>" ), res );
     }
 
+    @Test
+    public void testAuthorNameIsEscaped() throws WikiException {
+        final WeblogEntryPlugin wep = new WeblogEntryPlugin();
+        final String blogEntryPage = wep.getNewEntryPage( testEngine, "Test6" );
+        // The entry author can be attacker-controlled (asserted-name cookie or account full name) and must not be emitted as raw markup.
+        testEngine.saveTextAsAuthor( blogEntryPage, "Blog entry", "<script>alert(document.cookie)</script>" );
+        final String src = "[{WeblogPlugin days='90'}]";
+        testEngine.saveText( "Test6", src );
+
+        final String res = testEngine.getI18nHTML( "Test6" );
+        Assertions.assertFalse( res.contains( "<script>alert(document.cookie)</script>" ), res );
+    }
+
 }

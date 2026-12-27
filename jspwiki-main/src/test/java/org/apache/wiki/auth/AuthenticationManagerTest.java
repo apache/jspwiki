@@ -230,15 +230,15 @@ public class AuthenticationManagerTest {
         Assertions.assertFalse( session.hasPrincipal( principalTest2 ) );
 
         // Now, add 'JanneJalkanen' to Test2 group manually; we should see the
-        // GroupPrincipal
+        // GroupPrincipal. The edit is saved by an admin, since Janne is not yet a member of Test2.
         groupTest2.add( new WikiPrincipal( "JanneJalkanen" ) );
-        m_groupMgr.setGroup( session, groupTest2 );
+        m_groupMgr.setGroup( m_session, groupTest2 );
         Assertions.assertFalse( session.hasPrincipal( principalTest1 ) );
         Assertions.assertTrue( session.hasPrincipal( principalTest2 ) );
 
         // Remove 'JanneJalkenen' manually; the GroupPrincipal should disappear
         groupTest2.remove( new WikiPrincipal( "JanneJalkanen" ) );
-        m_groupMgr.setGroup( session, groupTest2 );
+        m_groupMgr.setGroup( m_session, groupTest2 );
         Assertions.assertFalse( session.hasPrincipal( principalTest1 ) );
         Assertions.assertFalse( session.hasPrincipal( principalTest2 ) );
 
