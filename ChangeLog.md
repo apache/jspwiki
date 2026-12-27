@@ -17,6 +17,14 @@ specific language governing permissions and limitations
 under the License.
 -->
 
+** 2026-12-27 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* `IndexPlugin`: page names are now matched against the `include`/`exclude` parameters with the same time-boxed matching already used by `ReferredPagesPlugin` and `IfPlugin`, instead of a plain `Pattern.matcher().matches()` call.
+* `WeblogPlugin`: the pattern that pulls the first heading out of a rendered entry no longer rescans the whole entry from every opening heading tag when one is never closed.
+* `CreoleToJSPWikiTranslator`: the markup-scanning helpers now time-box their matching, so a page with an unterminated plugin or preformatted block can't stall the Creole-to-JSPWiki conversion.
+* `FormSelect`: the configured option separator is now split on literally, not as a regular expression.
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
