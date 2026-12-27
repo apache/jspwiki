@@ -30,6 +30,7 @@ import org.apache.wiki.util.ClassUtil;
 
 import java.io.IOException;
 import java.util.Properties;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -120,6 +121,20 @@ public class DefaultDifferenceManager implements DifferenceManager {
 
         // Kludge to make diffs for new pages to work this way.
         if( version1 == PageProvider.LATEST_VERSION ) {
+            page1 = "";
+        }
+
+        return makeDiff( context, page1, page2 );
+    }
+    
+    @Override
+    public String getDiff( final Context context, final WLR version1, final WLR version2 ) {
+        //final String page = context.getPage().getName();
+        String page1 = context.getEngine().getManager( PageManager.class ).getPureText( version1 );
+        final String page2 = context.getEngine().getManager( PageManager.class ).getPureText( version2 );
+
+        // Kludge to make diffs for new pages to work this way.
+        if( version1.getVersion() == PageProvider.LATEST_VERSION ) {
             page1 = "";
         }
 

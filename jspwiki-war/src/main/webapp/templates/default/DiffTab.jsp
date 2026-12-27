@@ -30,7 +30,7 @@
 <%
   Context c = Context.findContext( pageContext );
 %>
-<c:set var="history" value="<%= c.getEngine().getManager( PageManager.class ).getVersionHistory(c.getPage().getName()) %>" />
+<c:set var="history" value="<%= c.getEngine().getManager( PageManager.class ).getVersionHistory(c.getPage().toLocator()) %>" />
 <c:set var="diffprovider"><wiki:Variable var="jspwiki.diffProvider" /></c:set>
 <wiki:PageExists>
 <form action="<wiki:Link jsp='Diff.jsp' format='url' />"

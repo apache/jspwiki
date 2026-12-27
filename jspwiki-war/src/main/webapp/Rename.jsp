@@ -17,6 +17,7 @@
     under the License.
 --%>
 
+<%@page import="org.apache.wiki.api.providers.WLR"%>
 <%@ page import="java.text.*" %>
 <%@ page import="java.util.*" %>
 <%@ page import="org.apache.logging.log4j.Logger" %>
@@ -48,11 +49,18 @@
         return;
     }
     Engine wiki = Wiki.engine().find( getServletConfig() );
+    
     // Create wiki context and check for authorization
-	Context wikiContext = Wiki.context().create( wiki, request, ContextEnum.PAGE_RENAME.getRequestContext() );
-	if( !wiki.getManager( AuthorizationManager.class ).hasAccess( wikiContext, response ) ) return;
+    Context wikiContext = Wiki.context().create( wiki, request, ContextEnum.PAGE_RENAME.getRequestContext() );
+    String renameFrom = wikiContext.getName();
+    String renameFromSpace = request.getParameter("renamefromspace");
+    String renameTo = request.getParameter("renameto");
+    String renameToSpace = request.getParameter("renametospace");
+    WLR from = new WLR(renameFrom).setSpace(renameFromSpace);
+    WLR to = new WLR(renameTo).setSpace(renameToSpace);
+    if( !wiki.getManager( AuthorizationManager.class ).hasAccess( wikiContext, response ) ) return;
     if( wikiContext.getCommand().getTarget() == null ) {
-        response.sendRedirect( wikiContext.getURL( wikiContext.getRequestContext(), wikiContext.getName() ) );
+        response.sendRedirect( wikiContext.getURL( wikiContext.getRequestContext(), from ) );
         return;
     }
 
@@ -61,8 +69,6 @@
         return;
     }
 
-    String renameFrom = wikiContext.getName();
-    String renameTo = request.getParameter("renameto");
 
     boolean changeReferences = false;
 
@@ -80,17 +86,17 @@
     {
         if (!renameTo.isEmpty())
         {
-            String renamedTo = wiki.getManager( PageRenamer.class ).renamePage(wikiContext, renameFrom, renameTo, changeReferences);
+            String renamedTo = wiki.getManager( PageRenamer.class ).renamePage(wikiContext, from, to, changeReferences);
 
             FixedQueue trail = (FixedQueue) session.getAttribute( BreadcrumbsTag.BREADCRUMBTRAIL_KEY );
             if( trail != null ) {
-                trail.removeItem( renameFrom );
+                trail.removeItem( from );
                 session.setAttribute( BreadcrumbsTag.BREADCRUMBTRAIL_KEY, trail );
             }
 
             log.info("Page successfully renamed to '"+renamedTo+"'");
 
-            response.sendRedirect( wikiContext.getURL( ContextEnum.PAGE_VIEW.getRequestContext(), renamedTo ) );
+            response.sendRedirect( wikiContext.getURL( ContextEnum.PAGE_VIEW.getRequestContext(), to ) );
             return;
         }
        wikiSession.addMessage("rename", rb.getString("rename.empty"));

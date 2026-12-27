@@ -47,7 +47,7 @@ public class PageSizeTag extends WikiTagBase {
                 long size = page.getSize();
 
                 if( size == -1 && engine.getManager( PageManager.class ).wikiPageExists( page ) ) { // should never happen with attachments
-                    size = engine.getManager( PageManager.class ).getPureText( page.getName(), page.getVersion() ).length();
+                    size = engine.getManager( PageManager.class ).getPureText( page.toLocator()).length();
                     page.setSize( size );
                 }
 

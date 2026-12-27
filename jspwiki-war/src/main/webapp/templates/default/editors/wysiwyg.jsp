@@ -16,6 +16,8 @@
     specific language governing permissions and limitations
     under the License.
 --%>
+<%@page import="org.apache.wiki.spaces.SpaceConfigProvider"%>
+<%@page import="org.apache.wiki.api.providers.WLR"%>
 <%@ page language="java" pageEncoding="UTF-8"%>
 <%@ taglib uri="http://jspwiki.apache.org/tags" prefix="wiki" %>
 <%@ page import="java.util.Properties"%>
@@ -58,9 +60,16 @@
 <wiki:NoSuchPage> <%-- this is a new page, check if we're cloning --%>
 <%
   String clone = request.getParameter( "clone" );
+  String space = request.getParameter( "space" );
+
   if( clone != null )
   {
-    Page p = engine.getManager( PageManager.class ).getPage( clone );
+    SpaceConfigProvider cfg = engine.getManager( SpaceConfigProvider.class );
+    WLR toberCloned = new WLR(clone);
+    //verify that the space exists
+    if (cfg.spaceExists(space))
+       toberCloned.setSpace(space);
+    Page p = engine.getManager( PageManager.class ).getPage( toberCloned );
     if( p != null )
     {
         AuthorizationManager mgr = engine.getManager( AuthorizationManager.class );

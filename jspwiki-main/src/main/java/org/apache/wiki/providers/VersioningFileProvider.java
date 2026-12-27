@@ -387,6 +387,8 @@ public class VersioningFileProvider extends AbstractFileProvider {
      */
     @Override
     public void putPageText( final Page page, final String text ) throws ProviderException {
+        LOG.info("putPageText " + page.toLocator());
+
         Synchronizer.synchronize(lock, () -> {
             // This is a bit complicated.  We'll first need to copy the old file to be the newest file.
             final int  latest  = findLatestVersion( page.toLocator() );
@@ -499,6 +501,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
     
     @Override
     public List< Page > getVersionHistory( final WLR page ) throws ProviderException {
+        LOG.info("pageExists " + page);
          final ArrayList< Page > list = new ArrayList<>();
         final int latest = findLatestVersion( page );
         for( int i = latest; i > 0; i-- ) {
@@ -594,7 +597,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
     @Override
     public String getProviderInfo()
     {
-        return "";
+        return "Versioning File Provider";
     }
 
     /**
@@ -608,6 +611,8 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
     @Override
     public boolean pageExists(WLR locator) {
+        LOG.info("pageExists " + locator);
+
         final int latest = findLatestVersion( locator );
         // a page without history in OLD/ is version 1, see getPageInfo()
         if( locator.getVersion() == PageProvider.LATEST_VERSION || locator.getVersion() == latest || ( locator.getVersion() == 1 && latest == -1 ) ) {
@@ -624,6 +629,8 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
     @Override
     public Page getPageInfo(WLR locator) throws ProviderException {
+        LOG.info("getPageInfo " + locator);
+
         final int latest = findLatestVersion( locator );
         final int realVersion;
 
@@ -691,6 +698,8 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
     @Override
     public String getPageText(WLR locator) throws ProviderException {
+                LOG.info("getPageText " + locator);
+
         final AtomicReference<String> result = new AtomicReference<>();
         final int finalVersion = locator.getVersion(); // Make it effectively final for use in lambda
 
@@ -717,6 +726,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
     @Override
     public void deleteVersion(WLR locator) throws ProviderException {
+        LOG.info("deleteVersion " + locator);
         final File dir = findOldPageDir( locator );
         int latest = findLatestVersion( locator );
         if( locator.getVersion() == PageProvider.LATEST_VERSION ||
@@ -767,7 +777,8 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
     @Override
     public void deletePage(WLR locator) throws ProviderException {
-        
+        LOG.info("deletePage " + locator);
+
         super.deletePage( locator );
         final File dir = findOldPageDir( locator );
         if( dir.exists() && dir.isDirectory() ) {
@@ -791,6 +802,7 @@ public class VersioningFileProvider extends AbstractFileProvider {
 
     @Override
     public void movePage(WLR from, WLR to) throws ProviderException {
+        LOG.info("move " + from + " to " + to);
         // Move the file itself
         final File fromFile = findPage( from );
         final File toFile = findPage( to );

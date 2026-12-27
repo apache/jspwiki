@@ -318,7 +318,7 @@ public class WikiPage implements Page {
      */
     @Override
     public String toString() {
-        return "WikiPage [" + m_wiki + ":" + m_name + ",ver=" + m_version + ",mod=" + m_lastModified + "]";
+        return "WikiPage [" + m_wiki + ":" + m_name + ",ver=" + m_version + ",mod=" + m_lastModified + ",space=" + m_space + "]";
     }
 
     /**

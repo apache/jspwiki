@@ -56,7 +56,7 @@ public class HistoryIteratorTag extends IteratorTag  {
 
         try {
             if( page != null && engine.getManager( PageManager.class ).wikiPageExists( page ) ) {
-                final List< Page > versions = engine.getManager( PageManager.class ).getVersionHistory( page.getName() );
+                final List< Page > versions = engine.getManager( PageManager.class ).getVersionHistory( page.toLocator());
 
                 if( versions == null ) {
                     // There is no history

@@ -44,7 +44,8 @@ public class ParentPageNameTag extends WikiTagBase {
 
         if( page != null ) {
             if( page instanceof Attachment ) {
-                pageContext.getOut().print( engine.getManager( RenderingManager.class ).beautifyTitle( ((Attachment)page).getParentName()) );
+                pageContext.getOut().print( engine.getManager( RenderingManager.class ).beautifyTitle( 
+                        ((Attachment)page).getParentPage().getPageName()) );
             } else {
                 String name = page.getName();
                 final int entrystart = name.indexOf("_blogentry_");

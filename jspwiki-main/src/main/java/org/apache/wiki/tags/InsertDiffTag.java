@@ -28,6 +28,8 @@ import org.apache.wiki.pages.PageManager;
 import jakarta.servlet.jsp.JspWriter;
 import jakarta.servlet.jsp.PageContext;
 import java.io.IOException;
+import org.apache.wiki.api.core.Page;
+import org.apache.wiki.api.providers.WLR;
 
 /**
  *  Writes difference between two pages using a HTML table.  If there is
@@ -51,18 +53,29 @@ public class InsertDiffTag extends WikiTagBase {
     /** Attribute which is used to store the new page content to the Page Context */
     public static final String ATTR_NEWVERSION = "newdiff";
 
+    @Deprecated
     protected String m_pageName;
+    protected WLR locator;
 
+    public WLR getLocator() {
+        return locator;
+    }
+
+    public void setLocator(WLR locator) {
+        this.locator = locator;
+    }
     /** {@inheritDoc} */
     @Override public void initTag() {
         super.initTag();
         m_pageName = null;
+        locator= null;
     }
 
     /**
      *  Sets the page name.
      *  @param page Page to get diff from.
      */
+    @Deprecated
     public void setPage( final String page )
     {
         m_pageName = page;
@@ -72,6 +85,7 @@ public class InsertDiffTag extends WikiTagBase {
      *  Gets the page name.
      * @return The page name.
      */
+    @Deprecated
     public String getPage()
     {
         return m_pageName;
@@ -82,22 +96,23 @@ public class InsertDiffTag extends WikiTagBase {
     public final int doWikiStartTag() throws IOException {
         final Engine engine = m_wikiContext.getEngine();
         final Context ctx;
-        
+        locator = m_wikiContext.getPage().toLocator();
         if( m_pageName == null ) {
             ctx = m_wikiContext;
         } else {
             ctx = m_wikiContext.clone();
-            ctx.setPage( engine.getManager( PageManager.class ).getPage(m_pageName) );
+            ctx.setPage( engine.getManager( PageManager.class ).getPage(locator) );
         }
 
         final Integer vernew = ( Integer )pageContext.getAttribute( ATTR_NEWVERSION, PageContext.REQUEST_SCOPE );
         final Integer verold = ( Integer )pageContext.getAttribute( ATTR_OLDVERSION, PageContext.REQUEST_SCOPE );
-
+        WLR firstPage = locator.copy().setVersion(vernew);
+        WLR secondPage = locator.copy().setVersion(verold);
         LOG.debug("Request diff between version "+verold+" and "+vernew);
 
         if( ctx.getPage() != null ) {
             final JspWriter out = pageContext.getOut();
-            final String diff = engine.getManager( DifferenceManager.class ).getDiff( ctx, vernew, verold);
+            final String diff = engine.getManager( DifferenceManager.class ).getDiff( ctx, firstPage, secondPage);
 
             if( diff.isEmpty() ) {
                 return EVAL_BODY_INCLUDE;

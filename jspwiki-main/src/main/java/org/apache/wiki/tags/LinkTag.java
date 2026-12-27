@@ -39,7 +39,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import org.apache.wiki.api.providers.WLR;
-import org.apache.wiki.auth.AuthenticationManager;
 import org.apache.wiki.spaces.SpaceConfig;
 import org.apache.wiki.spaces.SpaceConfigProvider;
 

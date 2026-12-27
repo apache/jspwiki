@@ -24,6 +24,8 @@ import org.apache.wiki.api.exceptions.ProviderException;
 import org.apache.wiki.pages.PageManager;
 
 import java.io.IOException;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  *  Includes the body in case there is no such page available.
@@ -31,6 +33,7 @@ import java.io.IOException;
  *  @since 2.0
  */
 public class NoSuchPageTag extends WikiTagBase {
+    private static final Logger LOG = LogManager.getLogger( NoSuchPageTag.class );
 
     private static final long serialVersionUID = 0L;
     
@@ -60,6 +63,7 @@ public class NoSuchPageTag extends WikiTagBase {
         if( m_pageName == null ) {
             page = m_wikiContext.getPage();
         } else {
+            LOG.debug("usage of deprecated api check " + m_pageName, new Exception());
             page = engine.getManager( PageManager.class ).getPage( m_pageName );
         }
 

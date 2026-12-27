@@ -20,6 +20,7 @@
 package org.apache.wiki.diff;
 
 import org.apache.wiki.api.core.Context;
+import org.apache.wiki.api.providers.WLR;
 
 
 /**
@@ -51,7 +52,10 @@ public interface DifferenceManager {
      *
      *  @return A HTML-ized difference between two pages.  If there is no difference, returns an empty string.
      */
+    @Deprecated
     String getDiff( Context context, int version1, int version2 );
+    
+    String getDiff( Context context, WLR version1, WLR version2 );
 
 }
 

@@ -17,6 +17,7 @@
     under the License.
 --%>
 
+<%@page import="org.apache.wiki.api.providers.WLR"%>
 <%@ page import="java.util.*" %>
 <%@ page import="org.apache.logging.log4j.Logger" %>
 <%@ page import="org.apache.logging.log4j.LogManager" %>
@@ -56,7 +57,6 @@
     String pagereq = wikiContext.getName();
 
     Page wikipage      = wikiContext.getPage();
-    Page latestversion = wiki.getManager( PageManager.class ).getPage( pagereq );
 
     String delete = request.getParameter( "delete" );
     String deleteall = request.getParameter( "delete-all" );
@@ -66,30 +66,30 @@
         return;
     }
 
-    if( latestversion == null )
-    {
-        latestversion = wikiContext.getPage();
-    }
+   
 
     // If deleting an attachment, go to the parent page.
     String redirTo = pagereq;
+    WLR redirectLocation = wikipage.toLocator().copy();
     if( wikipage instanceof Attachment ) {
         redirTo = ((Attachment)wikipage).getParentName();
+        redirectLocation.setPageName(((Attachment)wikipage).getParentName());
+        redirectLocation.setVersion(-1);
     }
 
     if( deleteall != null ) {
         log.info("Deleting page "+pagereq+". User="+request.getRemoteUser()+", host="+HttpUtil.getRemoteAddress(request) );
 
-        wiki.getManager( PageManager.class ).deletePage( pagereq );
+        wiki.getManager( PageManager.class ).deletePage( wikipage.toLocator() );
 
         FixedQueue trail = (FixedQueue) session.getAttribute( BreadcrumbsTag.BREADCRUMBTRAIL_KEY );
         if( trail != null )
         {
-            trail.removeItem( pagereq );
+            trail.removeItem( wikipage.toLocator() );
             session.setAttribute( BreadcrumbsTag.BREADCRUMBTRAIL_KEY, trail );
         }
 
-        response.sendRedirect( TextUtil.replaceString( wiki.getURL( ContextEnum.PAGE_VIEW.getRequestContext(), redirTo, "tab="+request.getParameter("tab") ),"&amp;","&" ));
+        response.sendRedirect( TextUtil.replaceString( wiki.getURL( ContextEnum.PAGE_VIEW.getRequestContext(), redirectLocation, "tab="+request.getParameter("tab") ),"&amp;","&" ));
         return;
     } else if( delete != null ) {
         log.info("Deleting a range of pages from "+pagereq);
@@ -99,8 +99,8 @@
 
             if( paramName.startsWith("delver") ) {
                 int version = Integer.parseInt( paramName.substring(7) );
-
-                Page p = wiki.getManager( PageManager.class ).getPage( pagereq, version );
+                WLR deleteMe = new WLR(pagereq, version).setSpace(wikipage.getSpace());
+                Page p = wiki.getManager( PageManager.class ).getPage( deleteMe );
 
                 log.debug("Deleting version "+version);
                 wiki.getManager( PageManager.class ).deleteVersion( p );

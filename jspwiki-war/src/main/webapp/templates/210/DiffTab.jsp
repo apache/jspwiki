@@ -31,7 +31,7 @@
 
 <%
   Context c = Context.findContext( pageContext );
-  List history = c.getEngine().getManager( PageManager.class ).getVersionHistory(c.getPage().getName());
+  List history = c.getEngine().getManager( PageManager.class ).getVersionHistory(c.getPage().toLocator());
   pageContext.setAttribute( "history", history );
   pageContext.setAttribute( "diffprovider", c.getEngine().getManager( VariableManager.class ).getVariable(c,"jspwiki.diffProvider"));
  %>

@@ -61,10 +61,15 @@ public class CommentLinkTag
 
         //  Finally, print out the correct link, according to what user commanded.
         final JspWriter out = pageContext.getOut();
-        switch( m_format ) {
-        case ANCHOR: out.print( "<a href=\"" + getCommentURL( locator ) + "\">" ); break;
-        case URL: out.print( getCommentURL( locator ) ); break;
-        default: throw new InternalWikiException( "Impossible format " + m_format );
+        switch (m_format) {
+            case ANCHOR:
+                out.print("<a href=\"" + getCommentURL(locator) + "\">");
+                break;
+            case URL:
+                out.print(getCommentURL(locator));
+                break;
+            default:
+                throw new InternalWikiException("Impossible format " + m_format);
         }
 
         return EVAL_BODY_INCLUDE;

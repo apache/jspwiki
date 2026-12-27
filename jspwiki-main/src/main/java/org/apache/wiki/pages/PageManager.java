@@ -110,7 +110,8 @@ public interface PageManager extends WikiEventListener {
      *  @since 2.1.13, moved to PageManager on 2.11.0.
      */
     default String getPureText( final Page page ) {
-        return getPureText( page.getName(), page.getVersion() );
+        return getPureText(page.toLocator());
+        //return getPureText( page.getName(), page.getVersion() );
     }
 
     /**
@@ -160,7 +161,7 @@ public interface PageManager extends WikiEventListener {
      *  @see PageManager#getPureText(Page)
      */
     default String getText( final Page page ) {
-        return getText( new WLR(page.getName(), page.getVersion()).setSpace(page.getSpace()) );
+        return getText( page.toLocator() );
     }
 
     /**
@@ -376,7 +377,7 @@ public interface PageManager extends WikiEventListener {
      */
     default boolean pageExists( final Page page ) throws ProviderException {
         if( page != null ) {
-            return pageExists( new WLR (page.getName(), page.getVersion()) );
+            return pageExists(  page.toLocator() );
         }
         return false;
     }
@@ -425,7 +426,7 @@ public interface PageManager extends WikiEventListener {
      */
     default boolean wikiPageExists( final Page page ) throws ProviderException {
         if( page != null ) {
-            return wikiPageExists( new WLR(page.getName(), page.getVersion()) );
+            return wikiPageExists( page.toLocator() );
         }
         return false;
     }
@@ -444,6 +445,7 @@ public interface PageManager extends WikiEventListener {
      * @param pageName The name of the page.
      * @throws ProviderException If something goes wrong.
      */
+    @Deprecated
     void deletePage( String pageName ) throws ProviderException;
     
      /**

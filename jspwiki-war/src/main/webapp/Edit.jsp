@@ -66,7 +66,7 @@
         return;
     }
     if( wikiContext.getCommand().getTarget() == null ) {
-        response.sendRedirect( wikiContext.getURL( wikiContext.getRequestContext(), wikiContext.getName() ) );
+        response.sendRedirect( wikiContext.getURL( wikiContext.getRequestContext(), wikiContext.getPage().toLocator() ) );
         return;
     }
     String pagereq = wikiContext.getName();
@@ -109,7 +109,15 @@
         //this happens at the intial page load when redirected from the NewBlogEntry.jsp page
         session.setAttribute(wikipage.getName() + "-" + WeblogPlugin.ATTR_ISWEBLOG, true);
     }
-    
+    if ( latestversion != null ) {
+        wikipage = latestversion;
+        wikiContext.setPage( latestversion );
+    } else if ( space != null && !space.isBlank() ) {
+        // Keep space context on a new/missing page instead of retaining global's Page
+        Page newSpacePage = Wiki.contents().page( wiki, locator ); // or your Page factory taking WLR
+        wikipage = newSpacePage;
+        wikiContext.setPage( newSpacePage );
+    }
     if( latestversion == null ) {
         latestversion = wikiContext.getPage();
     }

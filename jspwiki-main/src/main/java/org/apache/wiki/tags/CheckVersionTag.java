@@ -18,9 +18,12 @@
  */
 package org.apache.wiki.tags;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.apache.wiki.InternalWikiException;
 import org.apache.wiki.api.core.Engine;
 import org.apache.wiki.api.core.Page;
+import org.apache.wiki.api.exceptions.ProviderException;
 import org.apache.wiki.pages.PageManager;
 
 
@@ -37,6 +40,7 @@ import org.apache.wiki.pages.PageManager;
  *  @since 2.0
  */
 public class CheckVersionTag extends WikiTagBase {
+    private static final Logger LOG = LogManager.getLogger( CheckVersionTag.class );
 
     private static final long serialVersionUID = 0L;
     
@@ -77,26 +81,31 @@ public class CheckVersionTag extends WikiTagBase {
      */
     @Override
     public final int doWikiStartTag() {
-        final Engine engine = m_wikiContext.getEngine();
-        final Page page = m_wikiContext.getPage();
-
-        if( page != null && engine.getManager( PageManager.class ).wikiPageExists( page.getName() ) ) {
-            final int version = page.getVersion();
-            final boolean include;
-            final Page latest = engine.getManager( PageManager.class ).getPage( page.getName() );
-
-            switch( m_mode ) {
-                case LATEST    : include = ( version < 0 ) || ( latest.getVersion() == version ); break;
-                case NOTLATEST : include = ( version > 0 ) && ( latest.getVersion() != version ); break;
-                case FIRST     : include = ( version == 1 ) || ( version < 0 && latest.getVersion() == 1 ); break;
-                case NOTFIRST  : include = version > 1; break;
-                default: throw new InternalWikiException( "Mode which is not available!" );
+        try {
+            final Engine engine = m_wikiContext.getEngine();
+            final Page page = m_wikiContext.getPage();
+            
+            if( page != null && engine.getManager( PageManager.class ).wikiPageExists( page.toLocator()) ) {
+                final int version = page.getVersion();
+                final boolean include;
+                final Page latest = engine.getManager( PageManager.class ).getPage( page.toLocator() );
+                
+                switch( m_mode ) {
+                    case LATEST    : include = ( version < 0 ) || ( latest.getVersion() == version ); break;
+                    case NOTLATEST : include = ( version > 0 ) && ( latest.getVersion() != version ); break;
+                    case FIRST     : include = ( version == 1 ) || ( version < 0 && latest.getVersion() == 1 ); break;
+                    case NOTFIRST  : include = version > 1; break;
+                    default: throw new InternalWikiException( "Mode which is not available!" );
+                }
+                if( include ) {
+                    return EVAL_BODY_INCLUDE;
+                }
             }
-            if( include ) {
-                return EVAL_BODY_INCLUDE;
-            }
+            return SKIP_BODY;
+        } catch (ProviderException ex) {
+            LOG.error(ex.getMessage(), ex);
+            return SKIP_BODY;
         }
-        return SKIP_BODY;
     }
 
 }
