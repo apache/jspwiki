@@ -33,6 +33,7 @@ import org.apache.wiki.auth.AuthorizationManager;
 import org.apache.wiki.auth.UserManager;
 import org.apache.wiki.auth.acl.AclManager;
 import org.apache.wiki.auth.authorize.GroupManager;
+import org.apache.wiki.auth.token.ApiTokenManager;
 import org.apache.wiki.cache.CachingManager;
 import org.apache.wiki.content.PageRenamer;
 import org.apache.wiki.diff.DifferenceManager;
@@ -306,6 +307,7 @@ public class WikiEngine implements Engine {
             initComponent( VariableManager.class, props );
             initComponent( SearchManager.class, this, props );
             initComponent( AuthenticationManager.class );
+            initComponent( ApiTokenManager.class );
             initComponent( AuthorizationManager.class );
             initComponent( UserManager.class );
             initComponent( GroupManager.class );

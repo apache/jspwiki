@@ -354,6 +354,17 @@ hypotheses pending §14. Symptom / severity given per the rubric.)*
 - Any inbound report that cannot be routed to a single §13 disposition (→ revise the model, don't
   make an ad-hoc call).
 
+API tokens are a new credential type for the REST API under `/api/v1`, **off by default**
+(`jspwiki.api.tokens.enabled=false`). A token is a random 256-bit secret kept only as its SHA-256 hash,
+expires at a lifetime the owner chooses (at most `jspwiki.api.tokens.maxLifetimeDays`, 365 by default),
+and is revoked with `DELETE /api/v1/tokens/{id}`. It is checked on every request, and it stops working
+when the owner's profile is locked, or the password of the owner changes or expires. The hashes are in
+`apitokens.json` in the work directory, written owner-only where the file system has POSIX permissions.
+A revocation that cannot be written to that file holds until the wiki restarts, is logged as an error,
+and is answered with 500 so that the owner sends it again. A token is never sent by the browser on its
+own, so a request with a valid token skips the anti-CSRF check; any other `Authorization` header does not,
+and while the tokens are off the header is not read at all.
+
 ## §13 Triage dispositions
 
 | Disposition | Meaning | Licensed by |

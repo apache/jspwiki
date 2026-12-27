@@ -15,6 +15,7 @@
  */
 package org.apache.wiki.security;
 
+import org.apache.wiki.WikiSession;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.jsp.PageContext;
 import java.util.Enumeration;
@@ -100,14 +101,19 @@ public final class EventUtil {
         event.getAttributes().put("RequestURL", request.getRequestURL());
         event.getAttributes().put("AuthType", request.getAuthType());
         event.getAttributes().put("Method", request.getMethod());
-        event.getAttributes().put("SessionId", request.getSession().getId());
-        event.getAttributes().put("sessionCreatedAt", request.getSession().getCreationTime());
-        event.getAttributes().put("sesionLastAccessAt", request.getSession().getLastAccessedTime());
+        // A request authenticated by an API token has no HTTP session of its own, and its token is never recorded
+        if (!WikiSession.isBound(request)) {
+            event.getAttributes().put("SessionId", request.getSession().getId());
+            event.getAttributes().put("sessionCreatedAt", request.getSession().getCreationTime());
+            event.getAttributes().put("sesionLastAccessAt", request.getSession().getLastAccessedTime());
+        }
         Enumeration<String> it = request.getHeaderNames();
         if (it != null) {
             while (it.hasMoreElements()) {
                 String h = it.nextElement();
-                event.getAttributes().put(h, request.getHeader(h));
+                if (!"Authorization".equalsIgnoreCase(h)) {
+                    event.getAttributes().put(h, request.getHeader(h));
+                }
             }
         }
         return event;

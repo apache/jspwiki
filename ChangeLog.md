@@ -16,6 +16,15 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+** 2026-12-27 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `GET /api/v1/session` tells who the caller is and gives the anti-CSRF token, and `POST /api/v1/login` and `POST /api/v1/logout` change the session with the same authentication as `Login.jsp` and `Logout.jsp`
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): the REST API checks the anti-CSRF token in the header `X-XSRF-TOKEN` on every request that changes something, and `CsrfProtectionFilter` leaves the requests for `/api/v1` to the servlet
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `PUT /api/v1/pages/{name}` creates a page or saves a new version of it for authenticated callers, with the permissions and the save of `Edit.jsp`, and a `baseVersion` that must be the current version of the page
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `POST /api/v1/tokens` issues an API token for the caller after its password is checked, `GET /api/v1/tokens` lists the tokens and `DELETE /api/v1/tokens/{id}` revokes one. Tokens are off by default (`jspwiki.api.tokens.enabled`), expire, and authenticate the REST API with the header `Authorization: Bearer` instead of the session cookie
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): the lifetime of an API token is at most `jspwiki.api.tokens.maxLifetimeDays` days, 365 by default
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): an API token stops working when the profile of its owner is locked, or the password of the owner changes or expires. The tokens are kept in `apitokens.json` in the work directory, and an `Authorization` header of another scheme than `Bearer`, such as the `Basic` of the container, is left alone, as is every `Authorization` header while the tokens are off
 
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
@@ -57,6 +66,19 @@ under the License.
 * [JSPWIKI-1393](https://issues.apache.org/jira/browse/JSPWIKI-1393)  fix for forbidden page having a strange html title
 * [JSPWIKI-1389](https://issues.apache.org/jira/browse/JSPWIKI-1389) fix for portable build and the never ending classpath issues 
 * [JSPWIKI-1392](https://issues.apache.org/jira/browse/JSPWIKI-1392) see jira for details
+
+**2026-11-20  Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.2-git-2_
+
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `GET /api/v1/search` is the first endpoint of a versioned REST API, described by the OpenAPI file `openapi.yaml` ([PR#589](https://github.com/apache/jspwiki/pull/589))
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `GET /api/v1/search/suggestions` and `GET /api/v1/plugins` are added to the REST API; the suggestions leave out the pages the caller may not view ([PR#590](https://github.com/apache/jspwiki/pull/590))
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `GET /api/v1/pages/{name}`, `GET /api/v1/pages/{name}/history` and `GET /api/v1/pages/{name}/attachments` are added to the REST API, to read a page, its versions and its attachments if the caller may view the page
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `GET /api/v1/pages`, `GET /api/v1/pages/{name}/references` and `GET /api/v1/pages/{name}/html` are added to the REST API, to list the pages in chunks, to read the links of a page and to read a page rendered to HTML
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): the REST API is in its own module `jspwiki-rest-api` and writes its JSON with Jackson, which the wiki already uses, and not with Gson
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): the operations of `openapi.yaml` are grouped with the tags Search, Plugins and Pages, so that code generators such as openapi-generator make one class per tag, and a description that made the generator for JAX-RS interfaces write code that does not compile is reworded. A client and the JAX-RS interfaces generated with openapi-generator 7.27.0 compile, and the client reads the responses of a running wiki.
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `GET /api/v1/pages/{name}/attachments/{file}` is added to the REST API, to download the content of an attachment of a page the caller may view, as a download and never as a page of the wiki. `AttachmentServlet.encodeFileName` is public, so that the API writes the file name in the header the same way.
+* [JSPWIKI-1310](https://issues.apache.org/jira/browse/JSPWIKI-1310): `GET /api/v1/pages/{name}/diff` is added to the REST API, to read the difference between two versions of a page, as the wiki shows it. The parameter `from` is required and `to` is the latest version when it is absent.
 
 **2026-11-19  Arturo Bernal (abernal AT apache DOT org)**
 * _3.0.2-git-1_
