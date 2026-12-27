@@ -26,6 +26,7 @@ import org.apache.wiki.api.exceptions.WikiException;
 import org.apache.wiki.api.spi.Wiki;
 import org.apache.wiki.auth.AuthenticationManager;
 import org.apache.wiki.auth.NoSuchPrincipalException;
+import org.apache.wiki.auth.PasswordExpiry;
 import org.apache.wiki.auth.UserManager;
 import org.apache.wiki.auth.WikiSecurityException;
 import org.apache.wiki.auth.user.UserDatabase;
@@ -49,6 +50,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -81,10 +83,13 @@ public class DefaultApiTokenManager implements ApiTokenManager {
     private final LongSupplier clock;
     private final Map< String, StoredToken > tokens = new HashMap<>();
     private final Map< String, Session > sessions = new ConcurrentHashMap<>();
+    /** Revocations in effect that the file does not have yet, by token id, with the login name of the owner. */
+    private final Map< String, String > unsaved = new HashMap<>();
     private final TimedCounterList< String > failures = new TimedCounterList<>();
     private Engine engine;
     private boolean enabled;
     private int maxLifetimeDays = DEFAULT_MAX_LIFETIME_DAYS;
+    private PasswordExpiry expiry = new PasswordExpiry( new Properties() );
     private Path file;
     private long lastFlush;
 
@@ -111,6 +116,7 @@ public class DefaultApiTokenManager implements ApiTokenManager {
         if( maxLifetimeDays < 1 ) {
             throw new WikiException( PROP_MAX_LIFETIME_DAYS + " must be at least 1" );
         }
+        expiry = new PasswordExpiry( props );
         if( enabled ) {
             file = new File( engine.getWorkDir(), FILE_NAME ).toPath();
             load();
@@ -158,6 +164,13 @@ public class DefaultApiTokenManager implements ApiTokenManager {
         if( profile.isLocked() ) {
             throw new ApiTokenException( ApiTokenException.Reason.LOCKED, "The profile of " + loginName + " is locked" );
         }
+        // Read again, because a successful check can hash the stored password again with the current settings
+        final String passwordHash;
+        try {
+            passwordHash = database.findByLoginName( loginName ).getPassword();
+        } catch( final NoSuchPrincipalException e ) {
+            throw new ApiTokenException( ApiTokenException.Reason.NO_PROFILE, "No profile for " + loginName, e );
+        }
 
         synchronized( this ) {
             final long now = clock.getAsLong();
@@ -168,7 +181,8 @@ public class DefaultApiTokenManager implements ApiTokenManager {
             final String id = ApiTokenFormat.newId();
             final String secret = ApiTokenFormat.newSecret();
             final StoredToken stored = new StoredToken( id, loginName, label, scope.value(), now, now + days * DAY_MS, null,
-                                                        ApiTokenFormat.toHex( ApiTokenFormat.hash( secret ) ) );
+                                                        ApiTokenFormat.toHex( ApiTokenFormat.hash( secret ) ),
+                                                        ApiTokenFormat.toHex( fingerprint( id, passwordHash ) ) );
             tokens.put( id, stored );
             try {
                 persist();
@@ -195,15 +209,19 @@ public class DefaultApiTokenManager implements ApiTokenManager {
     @Override
     public synchronized boolean revoke( final String loginName, final String id ) throws ApiTokenException {
         final StoredToken stored = tokens.get( id );
-        if( stored == null || !stored.loginName().equals( loginName ) ) {
+        final boolean retry = stored == null && loginName.equals( unsaved.get( id ) );
+        if( !retry && ( stored == null || !stored.loginName().equals( loginName ) ) ) {
             return false;
         }
         // Removed in memory first, so the token stops working even if the file cannot be written
         tokens.remove( id );
         sessions.remove( id );
+        unsaved.put( id, loginName );
         try {
             persist();
         } catch( final IOException e ) {
+            LOG.error( "The revocation of the API token {} of {} is not saved, and the token works again if the wiki restarts: {}",
+                       id, loginName, e.getMessage(), e );
             throw new ApiTokenException( ApiTokenException.Reason.STORAGE, "The tokens could not be saved", e );
         }
         return true;
@@ -221,6 +239,7 @@ public class DefaultApiTokenManager implements ApiTokenManager {
     public synchronized ApiToken verify( final String id, final String secret ) {
         final StoredToken stored = tokens.get( id );
         if( stored == null ) {
+            sessions.remove( id );
             return null;
         }
         final long now = clock.getAsLong();
@@ -231,7 +250,7 @@ public class DefaultApiTokenManager implements ApiTokenManager {
             return null;
         }
         final StoredToken used = new StoredToken( stored.id(), stored.loginName(), stored.label(), stored.scope(), stored.created(),
-                                                  stored.expires(), now, stored.secretHash() );
+                                                  stored.expires(), now, stored.secretHash(), stored.passwordFingerprint() );
         tokens.put( id, used );
         flushIfDue( now );
         return toToken( used );
@@ -253,17 +272,22 @@ public class DefaultApiTokenManager implements ApiTokenManager {
     }
 
     /**
-     * Tells whether the owner of the token may still use it: the token has not expired, the profile exists and is not locked, and
-     * the password did not change after the token was issued. The comparison is in whole seconds, because some user databases keep
-     * the time of the change in seconds, and a change in the same second as the issue then revokes the token.
+     * Tells whether the owner of the token may still use it: the token has not expired, the profile exists and is not locked, its
+     * password has not expired, and it is the password the token was issued with. The stored password is compared, so a change is
+     * seen also by a user database that does not record when the password changed. The date of the change is compared too, in whole
+     * seconds because some user databases keep it in seconds, so a change in the same second as the issue revokes the token.
      */
     private boolean isCurrent( final StoredToken stored, final long now ) {
-        if( now >= stored.expires() ) {
+        if( now >= stored.expires() || stored.passwordFingerprint() == null ) {
             return false;
         }
         try {
             final UserProfile profile = engine.getManager( UserManager.class ).getUserDatabase().findByLoginName( stored.loginName() );
-            if( profile.isLocked() ) {
+            if( profile.isLocked() || expiry.isExpired( profile, new Date( now ) ) ) {
+                return false;
+            }
+            if( !MessageDigest.isEqual( ApiTokenFormat.fromHex( stored.passwordFingerprint() ),
+                                        fingerprint( stored.id(), profile.getPassword() ) ) ) {
                 return false;
             }
             final Date changed = profile.getPasswordChanged();
@@ -271,6 +295,11 @@ public class DefaultApiTokenManager implements ApiTokenManager {
         } catch( final NoSuchPrincipalException e ) {
             return false;
         }
+    }
+
+    /** Returns the hash of the stored password of the owner, salted with the id of the token so that it differs between tokens. */
+    private static byte[] fingerprint( final String id, final String passwordHash ) {
+        return ApiTokenFormat.hash( id + ":" + Objects.toString( passwordHash, "" ) );
     }
 
     /** Counts the tokens of the user that have not expired. Must be called with the lock held. */
@@ -336,7 +365,7 @@ public class DefaultApiTokenManager implements ApiTokenManager {
 
     /**
      * Writes the tokens to a file in the same directory, and moves it over the old one, so that a reader sees the old file or the new
-     * one and never a part of either.
+     * one and never a part of either. Must be called with the lock held.
      */
     private void persist() throws IOException {
         final Path directory = file.toAbsolutePath().getParent();
@@ -348,6 +377,7 @@ public class DefaultApiTokenManager implements ApiTokenManager {
                 Files.setPosixFilePermissions( temporary, PosixFilePermissions.fromString( "rw-------" ) );
             }
             Files.move( temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING );
+            unsaved.clear();
         } catch( final JacksonException e ) {
             throw new IOException( e );
         } finally {
@@ -372,9 +402,10 @@ public class DefaultApiTokenManager implements ApiTokenManager {
      * @param expires when the token stops working, in milliseconds
      * @param lastUsed when the token last authenticated a request, in milliseconds, or null
      * @param secretHash the SHA-256 hash of the secret, in hex
+     * @param passwordFingerprint the hash of the stored password of the owner when the token was issued, with the id, in hex
      */
     record StoredToken( String id, String loginName, String label, String scope, long created, long expires, Long lastUsed,
-                        String secretHash ) {
+                        String secretHash, String passwordFingerprint ) {
     }
 
     /**

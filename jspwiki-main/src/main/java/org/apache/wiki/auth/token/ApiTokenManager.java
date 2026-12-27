@@ -86,7 +86,8 @@ public interface ApiTokenManager extends Initializable {
      * @param loginName the login name of the user
      * @param id the id of the token
      * @return {@code true} if the token was revoked
-     * @throws ApiTokenException if the change could not be saved, in which case the token is revoked for this run only
+     * @throws ApiTokenException if the change could not be saved. The token no longer works, but works again after a restart unless a
+     *         later call for the same token succeeds.
      */
     boolean revoke( String loginName, String id ) throws ApiTokenException;
 
@@ -101,7 +102,8 @@ public interface ApiTokenManager extends Initializable {
 
     /**
      * Verifies a token from its id and secret. The token is not valid if it has expired, was revoked, its owner has no profile or
-     * the profile is locked, or the password of the profile changed after the token was issued. Every check runs on every call.
+     * the profile is locked, the password of the profile has expired, or it changed after the token was issued. Every check runs on
+     * every call.
      *
      * @param id the id of the token
      * @param secret the secret of the token

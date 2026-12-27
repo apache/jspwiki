@@ -197,12 +197,12 @@ public class DefaultVariableManager implements VariableManager {
             //  Well, I guess it wasn't a final straw.  We also allow variables from the session and the request (in this order).
             //
             final HttpServletRequest req = context.getHttpRequest();
-            // A request authenticated by an API token has no HTTP session, and its session attributes are not read
-            if( req != null && !WikiSession.isBound( req ) && req.getSession() != null ) {
-                final HttpSession session = req.getSession();
+            if( req != null ) {
+                // A request authenticated by an API token has no HTTP session, so only its parameters are read
+                final HttpSession session = WikiSession.isBound( req ) ? null : req.getSession();
 
                 try {
-                    String s = ( String )session.getAttribute( varName );
+                    String s = session == null ? null : ( String )session.getAttribute( varName );
 
                     if( s != null ) {
                         return s;

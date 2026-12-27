@@ -1518,9 +1518,10 @@ class ApiV1ServletTest {
     }
 
     @Test
-    void aMalformedAuthorizationHeaderIs401() throws Exception {
+    void aMalformedBearerHeaderIs401() throws Exception {
         startEngine( null, "0", null, tokensEnabled() );
-        for( final String header : new String[] { "Basic dXNlcjpwYXNz", "Bearer", "Bearer not-a-token", "" } ) {
+        final String valid = "jwk_0123456789abcdef_" + "0".repeat( 64 );
+        for( final String header : new String[] { "Bearer", "bearer  ", "Bearer not-a-token", "Bearer " + valid + " " + valid } ) {
             final HttpServletRequest request = requestTo( "/session" );
             Mockito.doReturn( header ).when( request ).getHeader( "Authorization" );
 
@@ -1528,6 +1529,24 @@ class ApiV1ServletTest {
 
             Assertions.assertEquals( 401, reply.status, header );
         }
+    }
+
+    @Test
+    void anAuthorizationHeaderOfAnotherSchemeIsLeftAloneAndAChangeStillNeedsTheCsrfHeader() throws Exception {
+        startEngine( null, "0", null, tokensEnabled() );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        // A browser sends the Basic credentials of the container, or of a proxy in front of it, on every request on its own
+        Mockito.doReturn( "Basic dXNlcjpwYXNz" ).when( request ).getHeader( "Authorization" );
+
+        final Reply session = call( request );
+        Assertions.assertEquals( 200, session.status );
+        Assertions.assertEquals( Users.JANNE, session.json().get( "user" ).asString() );
+
+        final Reply logout = call( change( request, "/logout", null, null, "" ) );
+        assertMatchesContract( "post", "/logout", logout );
+        Assertions.assertEquals( 403, logout.status );
+        Assertions.assertTrue( Wiki.session().find( engine, request ).isAuthenticated() );
     }
 
     @Test
@@ -1585,8 +1604,6 @@ class ApiV1ServletTest {
         database.save( profile );
         Assertions.assertEquals( 200, call( bearer( raw, "GET", "/pages/ApiPasswordPage" ) ).status );
 
-        // The change of the password must come in a later second than the issue of the token
-        Thread.sleep( 1_100 );
         final UserProfile changed = database.findByLoginName( Users.JANNE );
         changed.setPassword( "Changed.Password1" );
         database.save( changed );

@@ -123,7 +123,8 @@ public class ApiV1Servlet extends HttpServlet {
     private static final String DIFF = "/diff";
     private static final String TOKENS = "/tokens";
     private static final String AUTHORIZATION = "Authorization";
-    private static final Pattern BEARER = Pattern.compile( "(?i)bearer (\\S+)" );
+    /** An Authorization header of the bearer scheme. Another scheme, such as the Basic of the container, is not for this servlet. */
+    private static final Pattern BEARER = Pattern.compile( "(?i)bearer(?:\\s+(.*))?" );
     private static final Pattern TOKEN_ID = Pattern.compile( "[0-9a-f]{16}" );
     private static final Set< String > TOKEN_FIELDS = Set.of( "label", "password", "scope", "expiresInDays" );
     private static final int MAX_LABEL = 100;
@@ -145,7 +146,8 @@ public class ApiV1Servlet extends HttpServlet {
      */
     @Override
     protected void service( final HttpServletRequest req, final HttpServletResponse resp ) throws ServletException, IOException {
-        if( req.getHeader( AUTHORIZATION ) != null && !authenticateByToken( req, resp ) ) {
+        final String raw = bearerToken( req );
+        if( raw != null && !authenticateByToken( req, resp, raw ) ) {
             return;
         }
         super.service( req, resp );
@@ -155,10 +157,9 @@ public class ApiV1Servlet extends HttpServlet {
      * Resolves the token of the request to its owner and binds the session of the owner to the request. Answers 401 or 403, and returns
      * false, when the token does not authenticate the request.
      */
-    private boolean authenticateByToken( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
+    private boolean authenticateByToken( final HttpServletRequest req, final HttpServletResponse resp, final String raw ) throws IOException {
         final ApiTokenManager tokens = engine.getManager( ApiTokenManager.class );
-        final String raw = tokens.isEnabled() ? bearerToken( req ) : null;
-        final ApiToken token = raw == null ? null : tokens.verify( raw );
+        final ApiToken token = tokens.isEnabled() ? tokens.verify( raw ) : null;
         if( token == null ) {
             resp.setHeader( "WWW-Authenticate", "Bearer error=\"invalid_token\"" );
             error( resp, HttpServletResponse.SC_UNAUTHORIZED, "The API token is not valid." );
@@ -184,10 +185,13 @@ public class ApiV1Servlet extends HttpServlet {
         }
     }
 
-    /** Returns the token of the Authorization header, or null when the header is not a bearer credential. */
+    /**
+     * Returns the token of the Authorization header, empty when the header is of the bearer scheme without a token, and null when there
+     * is no such header or it is of another scheme.
+     */
     private static String bearerToken( final HttpServletRequest req ) {
-        final Matcher matcher = BEARER.matcher( Objects.toString( req.getHeader( AUTHORIZATION ), "" ) );
-        return matcher.matches() ? matcher.group( 1 ) : null;
+        final Matcher matcher = BEARER.matcher( Objects.toString( req.getHeader( AUTHORIZATION ), "" ).trim() );
+        return matcher.matches() ? Objects.toString( matcher.group( 1 ), "" ).trim() : null;
     }
 
     /** {@inheritDoc} */
@@ -423,7 +427,7 @@ public class ApiV1Servlet extends HttpServlet {
     /** Ends the session of the caller, as Logout.jsp does. */
     private void logout( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
         // A token has no session to end: AuthenticationManager.logout would end the HTTP session, which a token does not have
-        if( req.getHeader( AUTHORIZATION ) != null ) {
+        if( WikiSession.isBound( req ) ) {
             error( resp, HttpServletResponse.SC_CONFLICT, "An API token is not a session. Revoke it with DELETE /tokens/{id}." );
             return;
         }
@@ -442,7 +446,7 @@ public class ApiV1Servlet extends HttpServlet {
      */
     private static boolean csrf( final HttpServletRequest req, final HttpServletResponse resp, final Session session ) throws IOException {
         // A bearer token is sent by the code of the client and never attached by the browser, so no cross-site request carries it
-        if( req.getHeader( AUTHORIZATION ) != null ) {
+        if( WikiSession.isBound( req ) ) {
             return true;
         }
         final String token = req.getHeader( CsrfProtectionFilter.ANTICSRF_PARAM );
@@ -540,7 +544,8 @@ public class ApiV1Servlet extends HttpServlet {
             }
         } catch( final ApiTokenException e ) {
             LOG.error( "The token of the REST API could not be revoked", e );
-            error( resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The token could not be revoked." );
+            error( resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                   "The token no longer works, but its revocation could not be saved and is lost if the wiki restarts. Send the request again." );
         }
     }
 
@@ -559,7 +564,7 @@ public class ApiV1Servlet extends HttpServlet {
      * or revoke tokens. Answers 403 or 401 and returns null otherwise.
      */
     private Session managing( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
-        if( req.getHeader( AUTHORIZATION ) != null ) {
+        if( WikiSession.isBound( req ) ) {
             error( resp, HttpServletResponse.SC_FORBIDDEN, "A token cannot manage tokens." );
             return null;
         }
