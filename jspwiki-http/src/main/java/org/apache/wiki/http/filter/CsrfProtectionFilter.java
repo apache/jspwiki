@@ -55,7 +55,8 @@ public class CsrfProtectionFilter implements Filter {
     /** {@inheritDoc} */
     @Override
     public void doFilter( final ServletRequest request, final ServletResponse response, final FilterChain chain ) throws IOException, ServletException {
-        if( isPost( ( HttpServletRequest ) request ) && !isMultipartAttachmentUpload( ( HttpServletRequest ) request ) ) {
+        if( isPost( ( HttpServletRequest ) request ) && !isMultipartAttachmentUpload( ( HttpServletRequest ) request )
+            && !isRestApiRequest( ( HttpServletRequest ) request ) ) {
             final Engine engine = Wiki.engine().find( request.getServletContext(), null );
             final Session session = Wiki.session().find( engine, ( HttpServletRequest ) request );
             if( !requestContainsValidCsrfToken( request, session ) ) {
@@ -101,6 +102,17 @@ public class CsrfProtectionFilter implements Filter {
         return "/attach".equals( request.getServletPath() )
                 && contentType != null
                 && contentType.toLowerCase( Locale.ENGLISH ).startsWith( "multipart/" );
+    }
+
+    /**
+     * The REST API answers with JSON, which cannot carry the token as a form parameter, so the servlet checks the token
+     * in its header on every request that changes something.
+     *
+     * @param request the inbound request
+     * @return true if the request is for the REST API
+     */
+    private static boolean isRestApiRequest( final HttpServletRequest request ) {
+        return "/api/v1".equals( request.getServletPath() );
     }
 
     /** {@inheritDoc} */

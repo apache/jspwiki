@@ -19,11 +19,14 @@
 package org.apache.wiki.http.filter;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
+import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 
 /**
@@ -48,6 +51,20 @@ public class CsrfProtectionFilterTest {
         final HttpServletRequest request = Mockito.mock( HttpServletRequest.class );
         Mockito.doReturn( method ).when( request ).getMethod();
         Assertions.assertTrue( CsrfProtectionFilter.isPost( request ) );
+    }
+
+    @Test
+    public void postToTheRestApiIsLeftToTheServlet() throws Exception {
+        final HttpServletRequest request = Mockito.mock( HttpServletRequest.class );
+        Mockito.doReturn( "POST" ).when( request ).getMethod();
+        Mockito.doReturn( "/api/v1" ).when( request ).getServletPath();
+        final HttpServletResponse response = Mockito.mock( HttpServletResponse.class );
+        final FilterChain chain = Mockito.mock( FilterChain.class );
+
+        new CsrfProtectionFilter().doFilter( request, response, chain );
+
+        Mockito.verify( chain ).doFilter( request, response );
+        Mockito.verify( response, Mockito.never() ).sendRedirect( Mockito.anyString() );
     }
 
 }
