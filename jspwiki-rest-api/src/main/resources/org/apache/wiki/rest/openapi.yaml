@@ -179,6 +179,50 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+    put:
+      operationId: putPage
+      tags: [Pages]
+      summary: Create a page or save a new version of it, if the caller may edit it. Only authenticated callers may write.
+      parameters:
+        - $ref: '#/components/parameters/name'
+        - $ref: '#/components/parameters/csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PageEdit'
+      responses:
+        '200':
+          description: Saved as a new version. Also the answer when the text is the same as the latest version and nothing changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page'
+        '201':
+          description: The page was created.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page'
+        '202':
+          description: The change waits for the approval of the workflow of the wiki and is not visible yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pending'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/Rejected' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /pages/{name}/history:
     get:
       operationId: getPageHistory
@@ -572,6 +616,29 @@ components:
         password:
           type: string
           minLength: 1
+    PageEdit:
+      type: object
+      required: [text, baseVersion]
+      properties:
+        text:
+          type: string
+          description: Wiki markup of the page. Control characters other than tab, carriage return and line feed are not valid.
+        baseVersion:
+          type: integer
+          minimum: 0
+          description: Version of the page the change is based on. Zero means the caller believes the page does not exist yet.
+        changeNote:
+          type: string
+          maxLength: 200
+          description: Note on the change, kept with the version.
+    Pending:
+      type: object
+      required: [status, message]
+      properties:
+        status:
+          type: integer
+        message:
+          type: string
     Error:
       type: object
       required: [status, message]
@@ -612,13 +679,19 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Conflict:
-      description: The caller is already in the state that the request would bring about, or the container does the login.
+      description: The caller is already in the state that the request would bring about, the container does the login, or the change is based on another version of the page.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Rejected:
+      description: A page filter of the wiki rejected the change.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
     TooLarge:
-      description: The body is larger than the operation accepts.
+      description: The body is larger than the operation accepts, which is 2 MiB for a page and 64 KiB for the other bodies.
       content:
         application/json:
           schema:

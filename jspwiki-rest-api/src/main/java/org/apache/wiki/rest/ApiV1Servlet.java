@@ -34,7 +34,9 @@ import org.apache.wiki.api.core.ContextEnum;
 import org.apache.wiki.api.core.Engine;
 import org.apache.wiki.api.core.Page;
 import org.apache.wiki.api.core.Session;
+import org.apache.wiki.api.exceptions.FilterException;
 import org.apache.wiki.api.exceptions.ProviderException;
+import org.apache.wiki.api.exceptions.WikiException;
 import org.apache.wiki.api.plugin.Plugin;
 import org.apache.wiki.api.providers.WikiProvider;
 import org.apache.wiki.api.search.SearchResult;
@@ -52,10 +54,15 @@ import org.apache.wiki.auth.permissions.WikiPermission;
 import org.apache.wiki.diff.DifferenceManager;
 import org.apache.wiki.http.filter.CsrfProtectionFilter;
 import org.apache.wiki.pages.PageManager;
+import org.apache.wiki.parser.MarkupParser;
 import org.apache.wiki.plugin.PluginManager;
 import org.apache.wiki.references.ReferenceManager;
 import org.apache.wiki.render.RenderingManager;
 import org.apache.wiki.search.SearchManager;
+import org.apache.wiki.ui.CommandResolver;
+import org.apache.wiki.ui.PageCommand;
+import org.apache.wiki.util.TextUtil;
+import org.apache.wiki.workflow.DecisionRequiredException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -73,6 +80,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -95,6 +103,10 @@ public class ApiV1Servlet extends HttpServlet {
 
     /** Largest body of a request that is not a page, in bytes. */
     private static final int MAX_SMALL_BODY = 64 * 1024;
+    /** Largest body of a save, in bytes. */
+    private static final int MAX_BODY = 2 * 1024 * 1024;
+    private static final int MAX_CHANGE_NOTE = 200;
+    private static final Set< String > CHANGE_FIELDS = Set.of( "text", "baseVersion", "changeNote" );
 
     private static final String PAGES = "/pages/";
     private static final String HISTORY = "/history";
@@ -144,6 +156,129 @@ public class ApiV1Servlet extends HttpServlet {
         } else {
             error( resp, HttpServletResponse.SC_NOT_FOUND, "No such resource." );
         }
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    protected void doPut( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
+        final String path = req.getPathInfo();
+        if( path != null && path.startsWith( PAGES ) ) {
+            save( req, resp, path.substring( PAGES.length() ) );
+        } else {
+            error( resp, HttpServletResponse.SC_NOT_FOUND, "No such resource." );
+        }
+    }
+
+    /**
+     * Creates the page or saves a new version of it, as Edit.jsp does. The base version of the body says which version the change
+     * is made on, and a change on another version is a conflict.
+     */
+    private void save( final HttpServletRequest req, final HttpServletResponse resp, final String name ) throws IOException {
+        if( name.isEmpty() ) {
+            error( resp, HttpServletResponse.SC_NOT_FOUND, "No such resource." );
+            return;
+        }
+        if( !plausible( name ) ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The name of the page is not valid." );
+            return;
+        }
+        final Session session = Wiki.session().find( engine, req );
+        if( !csrf( req, resp, session ) ) {
+            return;
+        }
+        // The API takes no anonymous writes whatever the policy grants, so this check only narrows what the policy allows
+        if( !session.isAuthenticated() ) {
+            error( resp, HttpServletResponse.SC_UNAUTHORIZED, "Authentication is required." );
+            return;
+        }
+        if( !isJson( req ) ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The content type must be application/json." );
+            return;
+        }
+        final Change change = change( req, resp );
+        if( change == null ) {
+            return;
+        }
+
+        try {
+            final PageManager pages = engine.getManager( PageManager.class );
+            final Page current = pages.getPageInfo( name, WikiProvider.LATEST_VERSION );
+            final int currentVersion = current == null ? 0 : number( current.getVersion() );
+            final Page target = current != null ? current : Wiki.contents().page( engine, name );
+            final Context context = Wiki.context().create( engine, req, PageCommand.EDIT.targetedCommand( target ) );
+            if( !engine.getManager( AuthorizationManager.class ).hasAccess( context, resp, false ) ) {
+                error( resp, HttpServletResponse.SC_FORBIDDEN, "The permission to edit is missing." );
+                return;
+            }
+            if( change.baseVersion() != currentVersion ) {
+                error( resp, HttpServletResponse.SC_CONFLICT, "The current version of the page is " + currentVersion + "." );
+                return;
+            }
+            if( currentVersion == 0 && !creatable( resp, session, name, change.text() ) ) {
+                return;
+            }
+
+            final Page modified = ( Page )context.getPage().clone();
+            modified.setAuthor( session.getUserPrincipal().getName() );
+            if( StringUtils.isNotBlank( change.changeNote() ) ) {
+                modified.setAttribute( Page.CHANGENOTE, TextUtil.replaceEntities( change.changeNote() ) );
+            } else {
+                modified.removeAttribute( Page.CHANGENOTE );
+            }
+            context.setPage( modified );
+            pages.saveText( context, change.text() );
+
+            final Page saved = pages.getPageInfo( name, WikiProvider.LATEST_VERSION );
+            if( saved == null ) {
+                error( resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The page could not be read after the save." );
+                return;
+            }
+            final String text = pages.getPageText( name, saved.getVersion() );
+            if( currentVersion == 0 ) {
+                resp.setHeader( "Location", req.getRequestURL().toString() );
+                json( resp, HttpServletResponse.SC_CREATED, new PageContent( saved, text ) );
+            } else {
+                json( resp, HttpServletResponse.SC_OK, new PageContent( saved, text ) );
+            }
+        } catch( final DecisionRequiredException e ) {
+            json( resp, HttpServletResponse.SC_ACCEPTED, new Pending( HttpServletResponse.SC_ACCEPTED,
+                  "The change waits for the approval of the workflow of the wiki and is not visible yet." ) );
+        } catch( final FilterException e ) {
+            // The message of a filter can say what it found, so it stays in the log
+            LOG.info( "A page filter rejected the save of the page {} of the REST API: {}", name, e.getMessage() );
+            error( resp, 422, "A page filter of the wiki rejected the change." );
+        } catch( final WikiException e ) {
+            LOG.error( "The save of the page {} of the REST API failed", name, e );
+            error( resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The page could not be saved." );
+        }
+    }
+
+    /**
+     * Checks what only a new page needs: a clean name that is not a special page, the permission to create pages, and text when the
+     * wiki does not allow empty pages. Answers the failure and returns false when a check fails.
+     */
+    private boolean creatable( final HttpServletResponse resp, final Session session, final String name,
+                               final String text ) throws IOException {
+        if( !MarkupParser.cleanLink( name ).equals( name ) ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The name of the page is not valid." );
+            return false;
+        }
+        if( engine.getManager( CommandResolver.class ).getSpecialPageReference( name ) != null ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The name is the name of a special page." );
+            return false;
+        }
+        if( !engine.getManager( AuthorizationManager.class ).checkPermission( session,
+                new WikiPermission( engine.getApplicationName(), WikiPermission.CREATE_PAGES_ACTION ) ) ) {
+            error( resp, HttpServletResponse.SC_FORBIDDEN, "The permission to create pages is missing." );
+            return false;
+        }
+        // PageManager.saveText answers an empty new page with nothing, which would look like a success here
+        final boolean allowEmpty = TextUtil.getBooleanProperty( engine.getWikiProperties(), Engine.PROP_ALLOW_CREATION_OF_EMPTY_PAGES, false );
+        if( !allowEmpty && text.trim().isEmpty() ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The text of a new page must not be empty." );
+            return false;
+        }
+        return true;
     }
 
     /** Logs in with the user name and password of the body, as Login.jsp does. The session cookie changes with the answer. */
@@ -265,6 +400,51 @@ public class ApiV1Servlet extends HttpServlet {
     private static String text( final JsonNode body, final String field ) {
         final JsonNode value = body == null ? null : body.get( field );
         return value != null && value.isString() && !value.asString().isEmpty() ? value.asString() : null;
+    }
+
+    /**
+     * Reads the body of a save, of at most 2 MiB. Answers 413 when it is larger, and 400 when it is not a JSON object with the
+     * fields of a change, and returns null then.
+     */
+    private static Change change( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
+        final byte[] bytes = bytes( req, resp, MAX_BODY );
+        if( bytes == null ) {
+            return null;
+        }
+        final JsonNode body;
+        try {
+            body = JSON.readTree( bytes );
+        } catch( final JacksonException e ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The body must be a JSON object." );
+            return null;
+        }
+        if( body == null || !body.isObject() ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The body must be a JSON object." );
+            return null;
+        }
+        for( final String field : body.propertyNames() ) {
+            if( !CHANGE_FIELDS.contains( field ) ) {
+                error( resp, HttpServletResponse.SC_BAD_REQUEST, "The body has a field that is not known." );
+                return null;
+            }
+        }
+        final JsonNode text = body.get( "text" );
+        final JsonNode baseVersion = body.get( "baseVersion" );
+        final JsonNode changeNote = body.get( "changeNote" );
+        if( text == null || !text.isString() || baseVersion == null || !baseVersion.isIntegralNumber() || !baseVersion.canConvertToInt()
+            || baseVersion.asInt() < 0 || changeNote != null && !changeNote.isString() ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The body needs the text, the integer baseVersion and an optional changeNote." );
+            return null;
+        }
+        if( changeNote != null && changeNote.asString().codePointCount( 0, changeNote.asString().length() ) > MAX_CHANGE_NOTE ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The changeNote is longer than 200 characters." );
+            return null;
+        }
+        if( text.asString().chars().anyMatch( c -> c < ' ' && c != '\t' && c != '\r' && c != '\n' ) ) {
+            error( resp, HttpServletResponse.SC_BAD_REQUEST, "The text has a control character." );
+            return null;
+        }
+        return new Change( text.asString(), baseVersion.asInt(), changeNote == null ? null : changeNote.asString() );
     }
 
     private void search( final HttpServletRequest req, final HttpServletResponse resp ) throws IOException {
@@ -697,6 +877,14 @@ public class ApiV1Servlet extends HttpServlet {
 
     /** The body of every answer that is not a success. */
     private record Failure( int status, String message ) {
+    }
+
+    /** The body of an answer that the approval workflow of the wiki still has to decide. */
+    private record Pending( int status, String message ) {
+    }
+
+    /** The body of a save: the text, the version it is based on, and the optional note of the change. */
+    private record Change( String text, int baseVersion, String changeNote ) {
     }
 
 }

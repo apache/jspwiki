@@ -31,11 +31,18 @@ import org.apache.wiki.TestEngine;
 import org.apache.wiki.api.core.Attachment;
 import org.apache.wiki.api.core.Session;
 import org.apache.wiki.api.spi.Wiki;
+import org.apache.wiki.api.exceptions.FilterException;
+import org.apache.wiki.api.core.Context;
+import org.apache.wiki.api.filters.BasePageFilter;
 import org.apache.wiki.attachment.AttachmentManager;
 import org.apache.wiki.auth.AuthenticationManager;
 import org.apache.wiki.auth.AuthorizationManager;
 import org.apache.wiki.auth.Users;
+import org.apache.wiki.auth.permissions.PagePermission;
+import org.apache.wiki.auth.permissions.PermissionFactory;
+import org.apache.wiki.auth.permissions.WikiPermission;
 import org.apache.wiki.http.filter.CsrfProtectionFilter;
+import org.apache.wiki.filters.FilterManager;
 import org.apache.wiki.pages.PageManager;
 import org.apache.wiki.search.SearchManager;
 import org.awaitility.Awaitility;
@@ -69,6 +76,10 @@ class ApiV1ServletTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Map< String, Object > CONTRACT = contract();
+    private static final String VIEW_ALL = "grant principal org.apache.wiki.auth.authorize.Role \"All\" {\n"
+                                          + "    permission org.apache.wiki.auth.permissions.PagePermission \"*:*\", \"view\";\n};\n";
+    private static final String EDIT_AUTHENTICATED = "grant principal org.apache.wiki.auth.authorize.Role \"Authenticated\" {\n"
+                                                    + "    permission org.apache.wiki.auth.permissions.PagePermission \"*:*\", \"edit\";\n};\n";
 
     private TestEngine engine;
 
@@ -1039,6 +1050,274 @@ class ApiV1ServletTest {
     }
 
     @Test
+    void putCreatesThePageWith201AndItsLocation() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( put( request, "/pages/ApiCreated", token( request ), "Created *text*.", 0, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 201, reply.status );
+        Assertions.assertTrue( reply.headers.get( "Location" ).endsWith( "/api/v1/pages/ApiCreated" ) );
+        Assertions.assertEquals( 1, reply.json().get( "version" ).asInt() );
+        Assertions.assertEquals( "Created *text*.", reply.json().get( "text" ).asString().trim() );
+        Assertions.assertEquals( Wiki.session().find( engine, request ).getUserPrincipal().getName(), reply.json().get( "author" ).asString() );
+        Assertions.assertEquals( "Created *text*.", call( requestTo( "/pages/ApiCreated" ) ).json().get( "text" ).asString().trim() );
+    }
+
+    @Test
+    void putSavesANewVersionWith200AndTheChangeNoteEscaped() throws Exception {
+        startEngine( null, "0", "VersioningFileProvider" );
+        engine.saveText( "ApiEdited", "first text" );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( put( request, "/pages/ApiEdited", token( request ), "second text", 1, "fixes <b>" ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 200, reply.status );
+        Assertions.assertNull( reply.headers.get( "Location" ) );
+        Assertions.assertEquals( 2, reply.json().get( "version" ).asInt() );
+        Assertions.assertEquals( "second text", reply.json().get( "text" ).asString().trim() );
+        final JsonNode latest = call( requestTo( "/pages/ApiEdited/history" ) ).json().get( 0 );
+        Assertions.assertEquals( 2, latest.get( "version" ).asInt() );
+        Assertions.assertEquals( "fixes &lt;b&gt;", latest.get( "changeNote" ).asString() );
+    }
+
+    @Test
+    void putWithAStaleBaseVersionIs409NamingTheCurrentVersion() throws Exception {
+        startEngine( null, "0", "VersioningFileProvider" );
+        engine.saveText( "ApiStale", "first text" );
+        engine.saveText( "ApiStale", "second text" );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( put( request, "/pages/ApiStale", token( request ), "mine", 1, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 409, reply.status );
+        Assertions.assertTrue( reply.json().get( "message" ).asString().contains( "is 2" ) );
+        Assertions.assertEquals( "second text", call( requestTo( "/pages/ApiStale" ) ).json().get( "text" ).asString().trim() );
+    }
+
+    @Test
+    void putWithABaseVersionOfAMissingPageIs409() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( put( request, "/pages/ApiMissingBase", token( request ), "text", 3, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 409, reply.status );
+        Assertions.assertTrue( reply.json().get( "message" ).asString().contains( "is 0" ) );
+    }
+
+    @Test
+    void putSavingTheSameTextAnswers200WithoutANewVersion() throws Exception {
+        startEngine( null, "0", "VersioningFileProvider" );
+        engine.saveText( "ApiSameText", "same text" );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( put( request, "/pages/ApiSameText", token( request ), "same text", 1, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 200, reply.status );
+        Assertions.assertEquals( 1, reply.json().get( "version" ).asInt() );
+        Assertions.assertEquals( 1, call( requestTo( "/pages/ApiSameText/history" ) ).json().size() );
+    }
+
+    @Test
+    void putByAnAnonymousCallerIs401EvenWhereThePolicyAllowsTheChange() throws Exception {
+        startEngine( null );
+        engine.saveText( "ApiAnonymousEdit", "text" );
+        final HttpServletRequest request = requestTo( "/session" );
+        final String token = token( request );
+        final Session anonymous = Wiki.session().find( engine, request );
+        final AuthorizationManager authorization = engine.getManager( AuthorizationManager.class );
+        Assertions.assertTrue( authorization.checkPermission( anonymous, PermissionFactory.getPagePermission(
+                Wiki.contents().page( engine, "ApiAnonymousCreated" ), PagePermission.EDIT_ACTION ) ) );
+        Assertions.assertTrue( authorization.checkPermission( anonymous,
+                new WikiPermission( engine.getApplicationName(), WikiPermission.CREATE_PAGES_ACTION ) ) );
+
+        final Reply created = call( put( request, "/pages/ApiAnonymousCreated", token, "text", 0, null ) );
+        final Reply edited = call( put( request, "/pages/ApiAnonymousEdit", token, "other", 1, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", created );
+        assertMatchesContract( "put", "/pages/{name}", edited );
+        Assertions.assertEquals( 401, created.status );
+        Assertions.assertEquals( 401, edited.status );
+        Assertions.assertFalse( engine.getManager( PageManager.class ).pageExists( "ApiAnonymousCreated" ) );
+        Assertions.assertEquals( "text", call( requestTo( "/pages/ApiAnonymousEdit" ) ).json().get( "text" ).asString().trim() );
+    }
+
+    @Test
+    void putByALoggedInCallerWithoutEditPermissionIs403( @TempDir final Path dir ) throws Exception {
+        startEngine( policyFile( dir, VIEW_ALL ) );
+        engine.saveText( "ApiNoEdit", "text" );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( put( request, "/pages/ApiNoEdit", token( request ), "changed", 1, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 403, reply.status );
+        Assertions.assertEquals( "text", call( requestTo( "/pages/ApiNoEdit" ) ).json().get( "text" ).asString().trim() );
+    }
+
+    @Test
+    void putByALoggedInCallerWithoutCreatePagesPermissionIs403( @TempDir final Path dir ) throws Exception {
+        startEngine( policyFile( dir, VIEW_ALL, EDIT_AUTHENTICATED ) );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( put( request, "/pages/ApiNoCreate", token( request ), "text", 0, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 403, reply.status );
+        Assertions.assertFalse( engine.getManager( PageManager.class ).pageExists( "ApiNoCreate" ) );
+    }
+
+    @Test
+    void putWithoutTheCsrfHeaderOrWithAnotherOneIs403() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply missing = call( put( request, "/pages/ApiNoToken", null, "text", 0, null ) );
+        final Reply another = call( put( request, "/pages/ApiNoToken", "not-the-token", "text", 0, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", missing );
+        assertMatchesContract( "put", "/pages/{name}", another );
+        Assertions.assertEquals( 403, missing.status );
+        Assertions.assertEquals( 403, another.status );
+        Assertions.assertFalse( engine.getManager( PageManager.class ).pageExists( "ApiNoToken" ) );
+    }
+
+    @Test
+    void putWithABodyLargerThan2MiBIs413() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final String token = token( request );
+        final String large = "{\"text\":\"" + "a".repeat( 2 * 1024 * 1024 ) + "\",\"baseVersion\":0}";
+
+        final Reply reply = call( change( request, "PUT", "/pages/ApiLarge", token, "application/json", large ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 413, reply.status );
+        Assertions.assertFalse( engine.getManager( PageManager.class ).pageExists( "ApiLarge" ) );
+    }
+
+    @Test
+    void putWithAContentLengthLargerThan2MiBIs413BeforeReadingTheBody() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final String token = token( request );
+        Mockito.doReturn( 3L * 1024 * 1024 ).when( request ).getContentLengthLong();
+
+        final Reply reply = call( change( request, "PUT", "/pages/ApiDeclared", token, "application/json", "{\"text\":\"x\",\"baseVersion\":0}" ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 413, reply.status );
+    }
+
+    @Test
+    void putWithAMalformedBodyIs400() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+        final String token = token( request );
+
+        for( final String body : new String[] { "{", "", "[]", "\"text\"",
+                                                "{\"baseVersion\":0}",
+                                                "{\"text\":\"x\"}",
+                                                "{\"text\":\"x\",\"baseVersion\":\"0\"}",
+                                                "{\"text\":\"x\",\"baseVersion\":-1}",
+                                                "{\"text\":\"x\",\"baseVersion\":1.5}",
+                                                "{\"text\":1,\"baseVersion\":0}",
+                                                "{\"text\":\"x\",\"baseVersion\":0,\"author\":\"someone\"}",
+                                                "{\"text\":\"x\",\"baseVersion\":0,\"changeNote\":5}",
+                                                "{\"text\":\"x\",\"baseVersion\":0,\"changeNote\":\"" + "a".repeat( 201 ) + "\"}",
+                                                "{\"text\":\"a\\u0001b\",\"baseVersion\":0}" } ) {
+            final Reply reply = call( change( request, "PUT", "/pages/ApiBad", token, "application/json", body ) );
+
+            assertMatchesContract( "put", "/pages/{name}", reply );
+            Assertions.assertEquals( 400, reply.status, body );
+        }
+        Assertions.assertFalse( engine.getManager( PageManager.class ).pageExists( "ApiBad" ) );
+    }
+
+    @Test
+    void putWithAnotherContentTypeIs400() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( change( request, "PUT", "/pages/ApiPlain", token( request ), "text/plain",
+                                          "{\"text\":\"x\",\"baseVersion\":0}" ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 400, reply.status );
+    }
+
+    @Test
+    void putOfASpecialPageIs400() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( put( request, "/pages/RecentChanges", token( request ), "text", 0, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 400, reply.status );
+    }
+
+    @Test
+    void putOfANameThatIsNotCleanIs400() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( put( request, "/pages/Api!Unclean", token( request ), "text", 0, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 400, reply.status );
+        Assertions.assertFalse( engine.getManager( PageManager.class ).pageExists( "ApiUnclean" ) );
+    }
+
+    @Test
+    void putOfAnEmptyNewPageIs400WhenEmptyPagesAreNotAllowed() throws Exception {
+        startEngine( null );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( put( request, "/pages/ApiEmpty", token( request ), "  ", 0, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 400, reply.status );
+        Assertions.assertFalse( engine.getManager( PageManager.class ).pageExists( "ApiEmpty" ) );
+    }
+
+    @Test
+    void putRejectedByAPageFilterIs422WithoutItsMessage() throws Exception {
+        startEngine( null );
+        engine.getManager( FilterManager.class ).addPageFilter( new RejectingFilter(), 0 );
+        final HttpServletRequest request = requestTo( "/session" );
+        login( request, Users.JANNE, Users.JANNE_PASS );
+
+        final Reply reply = call( put( request, "/pages/ApiFiltered", token( request ), "text", 0, null ) );
+
+        assertMatchesContract( "put", "/pages/{name}", reply );
+        Assertions.assertEquals( 422, reply.status );
+        Assertions.assertFalse( reply.body.toString().contains( RejectingFilter.REASON ) );
+        Assertions.assertFalse( engine.getManager( PageManager.class ).pageExists( "ApiFiltered" ) );
+    }
+
+    @Test
     void contractDeclaresTheParametersTheServletEnforces() {
         final Map< String, Object > get = map( map( map( CONTRACT, "paths" ), "/search" ), "get" );
         final List< Object > parameters = list( get, "parameters" );
@@ -1196,12 +1475,42 @@ class ApiV1ServletTest {
     /** Turns the request into a change of the given path, with the anti-CSRF header, the content type and the body. */
     private static HttpServletRequest change( final HttpServletRequest request, final String pathInfo, final String token,
                                               final String contentType, final String body ) throws IOException {
-        Mockito.doReturn( "POST" ).when( request ).getMethod();
+        return change( request, "POST", pathInfo, token, contentType, body );
+    }
+
+    private static HttpServletRequest change( final HttpServletRequest request, final String method, final String pathInfo, final String token,
+                                              final String contentType, final String body ) throws IOException {
+        Mockito.doReturn( method ).when( request ).getMethod();
         Mockito.doReturn( pathInfo ).when( request ).getPathInfo();
+        Mockito.doReturn( new StringBuffer( "http://localhost:8080/JSPWiki/api/v1" + pathInfo ) ).when( request ).getRequestURL();
         Mockito.doReturn( token ).when( request ).getHeader( CsrfProtectionFilter.ANTICSRF_PARAM );
         Mockito.doReturn( contentType ).when( request ).getContentType();
         Mockito.doReturn( stream( body ) ).when( request ).getInputStream();
         return request;
+    }
+
+    /** Turns the request into a save of the page, with the given text, base version and change note, and the token of the session. */
+    private static HttpServletRequest put( final HttpServletRequest request, final String pathInfo, final String token, final String text,
+                                           final int baseVersion, final String changeNote ) throws IOException {
+        final Map< String, Object > body = new HashMap<>();
+        body.put( "text", text );
+        body.put( "baseVersion", baseVersion );
+        if( changeNote != null ) {
+            body.put( "changeNote", changeNote );
+        }
+        return change( request, "PUT", pathInfo, token, "application/json", JSON.writeValueAsString( body ) );
+    }
+
+    /** Returns the anti-CSRF token of the session of the request. */
+    private String token( final HttpServletRequest request ) throws Exception {
+        return call( read( request, "/session" ) ).json().get( "csrfToken" ).asString();
+    }
+
+    /** Writes a policy file made of the given grants and returns its path. */
+    private static String policyFile( final Path dir, final String... grants ) throws Exception {
+        final Path file = dir.resolve( "api.policy" );
+        Files.write( file, String.join( "", grants ).getBytes( StandardCharsets.UTF_8 ) );
+        return file.toAbsolutePath().toString();
     }
 
     /** Turns the request into a read of the given path. */
@@ -1280,6 +1589,16 @@ class ApiV1ServletTest {
         final Set< String > names = new HashSet<>();
         reply.json().forEach( name -> names.add( name.asString() ) );
         return names;
+    }
+
+    /** A page filter that rejects every save, with a reason that must not reach the client. */
+    public static class RejectingFilter extends BasePageFilter {
+        static final String REASON = "rejected for a reason of the filter";
+
+        @Override
+        public String preSave( final Context context, final String content ) throws FilterException {
+            throw new FilterException( REASON );
+        }
     }
 
     /** What the servlet wrote to a mock response. */
