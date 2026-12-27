@@ -554,7 +554,7 @@ public class WikiSession implements Session {
      * @since 3.0.4
      */
     public static boolean isBound( final HttpServletRequest request ) {
-        return request.getAttribute( BOUND_SESSION_ATTRIBUTE ) != null;
+        return request.getAttribute( BOUND_SESSION_ATTRIBUTE ) instanceof Session;
     }
 
     /**

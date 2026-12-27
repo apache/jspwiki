@@ -1527,6 +1527,7 @@ class ApiV1ServletTest {
 
             final Reply reply = call( request );
 
+            assertMatchesContract( "get", "/session", reply );
             Assertions.assertEquals( 401, reply.status, header );
         }
     }

@@ -421,6 +421,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Session'
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /login:
     post:
       operationId: login
@@ -457,6 +458,7 @@ paths:
       responses:
         '204':
           description: Logged out. Also the answer when the caller was not logged in.
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
   /tokens:
@@ -510,13 +512,13 @@ components:
     apiToken:
       type: http
       scheme: bearer
-      description: 'A token made with POST /tokens. Sent as "Authorization: Bearer <token>". Accepted only under /api/v1.'
+      description: 'A token made with POST /tokens. Sent as "Authorization: Bearer <token>". Accepted only under /api/v1. While the tokens are enabled every bearer credential is taken for a token, and one that is not valid is answered with 401 on any path.'
   parameters:
     csrf:
       name: X-XSRF-TOKEN
       in: header
-      required: true
-      description: The anti-CSRF token of the session, as GET /session gives it. Every request that changes something with the session cookie must send it. A request with an API token does not need it.
+      required: false
+      description: The anti-CSRF token of the session, as GET /session gives it. Every request that changes something with the session cookie must send it, and is answered with 403 without it. A request with an API token does not need it.
       schema:
         type: string
     name:
@@ -758,19 +760,19 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Unauthorized:
-      description: The caller is not authenticated and anonymous access is not allowed.
+      description: The caller is not authenticated and anonymous access is not allowed, or the password or the API token it sent is not valid.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: The caller is authenticated but lacks the permission.
+      description: The caller lacks the permission, the anti-CSRF token is missing or not valid, or the API token may not do this.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
     NotFound:
-      description: The page does not exist.
+      description: The page or the resource does not exist.
       content:
         application/json:
           schema:
@@ -782,7 +784,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Conflict:
-      description: The caller is already in the state that the request would bring about, the container does the login, or the change is based on another version of the page.
+      description: The caller is already logged in, the container does the login, the change is based on another version of the page, an API token was sent to log out, or the caller cannot have another token.
       content:
         application/json:
           schema:
