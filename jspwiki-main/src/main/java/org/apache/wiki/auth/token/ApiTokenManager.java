@@ -73,7 +73,8 @@ public interface ApiTokenManager extends Initializable {
     IssuedToken issue( Session owner, String password, String label, ApiToken.Scope scope, int days ) throws ApiTokenException;
 
     /**
-     * Lists the tokens of a user that have not expired, newest first. The secrets are never part of the list.
+     * Lists the tokens of a user that have not expired and were issued with the current password of the user, newest first. The
+     * secrets are never part of the list.
      *
      * @param loginName the login name of the user
      * @return the tokens

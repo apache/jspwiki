@@ -463,7 +463,7 @@ paths:
     get:
       operationId: listTokens
       tags: [Tokens]
-      summary: List the tokens of the caller that have not expired, newest first. Only the session cookie may ask. Answers 404 when the tokens are disabled.
+      summary: List the tokens of the caller that have not expired and were issued with its current password, newest first. Only the session cookie may ask. Answers 404 when the tokens are disabled.
       security: [{ sessionCookie: [] }]
       responses:
         '200': { description: "The tokens, newest first.", content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Token' } } } } }

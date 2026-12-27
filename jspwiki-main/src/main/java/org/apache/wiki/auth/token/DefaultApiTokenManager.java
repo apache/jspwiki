@@ -175,6 +175,14 @@ public class DefaultApiTokenManager implements ApiTokenManager {
         synchronized( this ) {
             final long now = clock.getAsLong();
             purgeExpired( now );
+            // A token of an older password never works again, so it does not count against the limit
+            tokens.values().removeIf( stored -> {
+                final boolean stale = stored.loginName().equals( loginName ) && !issuedWith( stored, passwordHash );
+                if( stale ) {
+                    sessions.remove( stored.id() );
+                }
+                return stale;
+            } );
             if( live( loginName, now ) >= MAX_LIVE_TOKENS ) {
                 throw new ApiTokenException( ApiTokenException.Reason.TOO_MANY, loginName + " has " + MAX_LIVE_TOKENS + " tokens" );
             }
@@ -197,9 +205,15 @@ public class DefaultApiTokenManager implements ApiTokenManager {
     /** {@inheritDoc} */
     @Override
     public synchronized List< ApiToken > list( final String loginName ) {
+        final String passwordHash;
+        try {
+            passwordHash = engine.getManager( UserManager.class ).getUserDatabase().findByLoginName( loginName ).getPassword();
+        } catch( final NoSuchPrincipalException e ) {
+            return List.of();
+        }
         final long now = clock.getAsLong();
         return tokens.values().stream()
-                     .filter( stored -> stored.loginName().equals( loginName ) && now < stored.expires() )
+                     .filter( stored -> stored.loginName().equals( loginName ) && now < stored.expires() && issuedWith( stored, passwordHash ) )
                      .sorted( Comparator.comparingLong( StoredToken::created ).reversed() )
                      .map( DefaultApiTokenManager::toToken )
                      .collect( Collectors.toList() );
@@ -274,11 +288,12 @@ public class DefaultApiTokenManager implements ApiTokenManager {
     /**
      * Tells whether the owner of the token may still use it: the token has not expired, the profile exists and is not locked, its
      * password has not expired, and it is the password the token was issued with. The stored password is compared, so a change is
-     * seen also by a user database that does not record when the password changed. The date of the change is compared too, in whole
-     * seconds because some user databases keep it in seconds, so a change in the same second as the issue revokes the token.
+     * seen also where the date of the change is not recorded, and a date that is only filled in later does not revoke anything. A
+     * user database that does not give the stored password is checked on the date of the change instead, in whole seconds because
+     * some keep it in seconds, so a change in the same second as the issue revokes the token.
      */
     private boolean isCurrent( final StoredToken stored, final long now ) {
-        if( now >= stored.expires() || stored.passwordFingerprint() == null ) {
+        if( now >= stored.expires() ) {
             return false;
         }
         try {
@@ -286,15 +301,20 @@ public class DefaultApiTokenManager implements ApiTokenManager {
             if( profile.isLocked() || expiry.isExpired( profile, new Date( now ) ) ) {
                 return false;
             }
-            if( !MessageDigest.isEqual( ApiTokenFormat.fromHex( stored.passwordFingerprint() ),
-                                        fingerprint( stored.id(), profile.getPassword() ) ) ) {
-                return false;
+            if( profile.getPassword() != null || stored.passwordFingerprint() == null ) {
+                return issuedWith( stored, profile.getPassword() );
             }
             final Date changed = profile.getPasswordChanged();
             return changed == null || changed.getTime() / 1000L < stored.created() / 1000L;
         } catch( final NoSuchPrincipalException e ) {
             return false;
         }
+    }
+
+    /** Tells whether the token was issued while the owner had this stored password. */
+    private static boolean issuedWith( final StoredToken stored, final String passwordHash ) {
+        return stored.passwordFingerprint() != null
+               && MessageDigest.isEqual( ApiTokenFormat.fromHex( stored.passwordFingerprint() ), fingerprint( stored.id(), passwordHash ) );
     }
 
     /** Returns the hash of the stored password of the owner, salted with the id of the token so that it differs between tokens. */

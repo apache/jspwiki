@@ -174,6 +174,7 @@ class DefaultApiTokenManagerTest {
         changed.setPassword( "Changed.Password1" );
         database.save( changed );
         Assertions.assertNull( tokens.verify( issued.raw() ) );
+        Assertions.assertTrue( tokens.list( Users.JANNE ).isEmpty() );
     }
 
     @Test
@@ -218,6 +219,24 @@ class DefaultApiTokenManagerTest {
         final DefaultApiTokenManager restarted = new DefaultApiTokenManager( clock::get );
         restarted.initialize( engine, props );
         Assertions.assertNull( restarted.verify( issued.raw() ) );
+    }
+
+    @Test
+    void theTokensOfAnOlderPasswordDoNotCountAgainstTheLimit(@TempDir final Path dir) throws Exception {
+        final AtomicLong clock = new AtomicLong( System.currentTimeMillis() + DAY );
+        final DefaultApiTokenManager tokens = manager( props( dir ), clock );
+        final Session owner = janne();
+        for( int i = 0; i < ApiTokenManager.MAX_LIVE_TOKENS; i++ ) {
+            tokens.issue( owner, Users.JANNE_PASS, "old " + i, ApiToken.Scope.READ, 30 );
+        }
+        final UserDatabase database = engine.getManager( UserManager.class ).getUserDatabase();
+        final UserProfile changed = database.findByLoginName( Users.JANNE );
+        changed.setPassword( "Changed.Password1" );
+        database.save( changed );
+
+        tokens.issue( owner, "Changed.Password1", "new", ApiToken.Scope.READ, 30 );
+
+        Assertions.assertEquals( 1, tokens.list( Users.JANNE ).size() );
     }
 
 }
