@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.FileWriter;
+import java.io.InputStream;
 import java.io.StringReader;
 import java.nio.file.Files;
 import java.util.Date;
@@ -143,6 +144,20 @@ public class BasicAttachmentProviderTest {
         for( final String name : new String[] { ".", ".." } ) {
             final Attachment att = Wiki.contents().attachment( m_engine, NAME1, name );
             Assertions.assertThrows( ProviderException.class, () -> m_provider.putAttachmentData( att, Files.newInputStream( in.toPath() ) ), "the name '" + name + "'" );
+        }
+    }
+
+    @Test
+    public void testAttachmentAndPageNamesWithOrdinaryDotsStillWork() throws Exception {
+        final File in = makeAttachmentFile();
+        final String pageWithDot = "Some.Page";
+        m_engine.saveText( pageWithDot, "Foobar" );
+
+        final Attachment att = Wiki.contents().attachment( m_engine, pageWithDot, "my.file.txt" );
+        m_provider.putAttachmentData( att, Files.newInputStream( in.toPath() ) );
+
+        try( final InputStream data = m_provider.getAttachmentData( att ) ) {
+            Assertions.assertNotNull( data );
         }
     }
 

@@ -167,16 +167,22 @@ public class BasicAttachmentProvider implements AttachmentProvider {
      */
     private File findAttachmentDir( final Attachment att ) throws ProviderException {
         final File pageDir = findPageDir( att.getParentName() );
+        // Safe by construction: the suffix is appended to the name before it is urlencoded, so this candidate can
+        // never be "." or ".." or contain a path separator, whatever att.getFileName() is.
         File f = new File( pageDir, mangleName( att.getFileName() + ATTDIR_EXTENSION ) );
 
         //  Migration code for earlier versions of JSPWiki. Originally, we used plain filename.  Then we realized we need
         //  to urlencode it.  Then we realized that we have to use a postfix to make sure illegal file names are never formed.
+        //  Each fallback candidate is checked against pageDir before it is probed with exists(), so a name is never
+        //  used to ask the file system whether a path outside the page's directory exists.
         if( !f.exists() ) {
             File oldf = new File( pageDir, mangleName( att.getFileName() ) );
+            requireOwnDirectory( pageDir, oldf, att );
             if( oldf.exists() ) {
                 f = oldf;
             } else {
                 oldf = new File( pageDir, att.getFileName() );
+                requireOwnDirectory( pageDir, oldf, att );
                 if( oldf.exists() ) {
                     f = oldf;
                 }
@@ -184,15 +190,22 @@ public class BasicAttachmentProvider implements AttachmentProvider {
         }
 
         // The directory of an attachment is always a direct child of the directory of its page; a name such as . or .. would leave it.
+        requireOwnDirectory( pageDir, f, att );
+
+        return f;
+    }
+
+    /**
+     *  Checks that a candidate attachment directory is a direct child of the page's directory, whatever the attachment's name is.
+     */
+    private static void requireOwnDirectory( final File pageDir, final File candidate, final Attachment att ) throws ProviderException {
         try {
-            if( !pageDir.getCanonicalFile().equals( f.getCanonicalFile().getParentFile() ) ) {
+            if( !pageDir.getCanonicalFile().equals( candidate.getCanonicalFile().getParentFile() ) ) {
                 throw new ProviderException( "The name '" + att.getFileName() + "' does not give a directory of its own to the attachment" );
             }
         } catch( final IOException e ) {
             throw new ProviderException( "Cannot check the directory of the attachment '" + att.getFileName() + "': " + e.getMessage() );
         }
-
-        return f;
     }
 
     /**

@@ -23,6 +23,8 @@ import org.junit.jupiter.api.Test;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 
@@ -70,6 +72,37 @@ public class HttpUtilTest {
         Assertions.assertNull( HttpUtil.retrieveCookieValue( req, "cookie3" ) );
         Assertions.assertNull( HttpUtil.retrieveCookieValue( req, "cookie4" ) );
         Assertions.assertNull( HttpUtil.retrieveCookieValue( req, "cookie5" ) );
+    }
+
+    @Test
+    public void testClearCookieSecure() {
+        final HttpServletResponse response = Mockito.mock( HttpServletResponse.class );
+        final ArgumentCaptor< Cookie > captor = ArgumentCaptor.forClass( Cookie.class );
+
+        HttpUtil.clearCookie( response, "cookie1", true );
+        Mockito.verify( response ).addCookie( captor.capture() );
+        Assertions.assertTrue( captor.getValue().getSecure() );
+        Assertions.assertEquals( 0, captor.getValue().getMaxAge() );
+    }
+
+    @Test
+    public void testClearCookieNotSecure() {
+        final HttpServletResponse response = Mockito.mock( HttpServletResponse.class );
+        final ArgumentCaptor< Cookie > captor = ArgumentCaptor.forClass( Cookie.class );
+
+        HttpUtil.clearCookie( response, "cookie1", false );
+        Mockito.verify( response ).addCookie( captor.capture() );
+        Assertions.assertFalse( captor.getValue().getSecure() );
+    }
+
+    @Test
+    public void testClearCookieDeprecatedOverloadDefaultsToSecure() {
+        final HttpServletResponse response = Mockito.mock( HttpServletResponse.class );
+        final ArgumentCaptor< Cookie > captor = ArgumentCaptor.forClass( Cookie.class );
+
+        HttpUtil.clearCookie( response, "cookie1" );
+        Mockito.verify( response ).addCookie( captor.capture() );
+        Assertions.assertTrue( captor.getValue().getSecure() );
     }
 
     @Test
