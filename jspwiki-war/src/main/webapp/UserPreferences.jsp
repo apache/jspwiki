@@ -135,8 +135,8 @@
             response.sendRedirect( "error/Forbidden.html" );
             return;
         }
-        HttpUtil.clearCookie( response, Preferences.COOKIE_USER_PREFS_NAME );
-        CookieAssertionLoginModule.clearUserCookie( response );
+        HttpUtil.clearCookie( response, Preferences.COOKIE_USER_PREFS_NAME, request.isSecure() );
+        CookieAssertionLoginModule.clearUserCookie( request, response );
         Preferences.reloadPreferences( pageContext );
 
         String redirectPage = request.getParameter( "redirect" );
