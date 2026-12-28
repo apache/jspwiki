@@ -18,7 +18,8 @@ under the License.
 -->
 
 * _3.0.4-git-1_
- 
+
+* [JSPWIKI-897](https://issues.apache.org/jira/browse/JSPWIKI-897) let an unbroken, one-word page name break across lines when printing the Haddock header instead of overflowing the page
 * [JSPWIKI-1065](https://issues.apache.org/jira/browse/JSPWIKI-1065) Inserted page content is not included in table of contents: `InsertPage` now forwards the headings of the page it transcludes to an enclosing `TableOfContents`, applying the same permission check, `maxlength` truncation and `show='once'` gating that the actual inclusion uses
 * Fix for [JSPWIKI-1027](https://issues.apache.org/jira/browse/JSPWIKI-1027) - CorePlugin "TotalPages" unstable
     * `CachingProvider#getAllPages()` could undercount pages when the cache entries inserted together by an earlier call had all expired
@@ -29,6 +30,7 @@ under the License.
 * A failing custom tag (`PluginTag`, and any tag built on `WikiTagBase`) no longer repeats the underlying exception's own message on the page; the exception is still logged in full, the page just gets a generic notice.
 * Mark the assertion and user-preferences cookies Secure when the clearing request is HTTPS, matching how they were set, instead of always marking the clearing cookie Secure regardless of the connection
 * Add the Secure and HttpOnly attributes to the deprecated, request-less `CookieAssertionLoginModule.setUserCookie(HttpServletResponse, String)` overload
+
 
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
