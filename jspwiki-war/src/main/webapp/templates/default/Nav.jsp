@@ -108,6 +108,18 @@
   </li>
   </wiki:CheckRequestContext>
 
+  <%-- viewing an attachment itself has no other way back to its parent page --%>
+  <wiki:CheckRequestContext context='view'>
+  <wiki:PageType type="attachment">
+  <li id="view">
+    <wiki:Link page="${page}" >
+        <span class="icon-view-menu"></span>
+        <span><fmt:message key="view.tab"/></span>
+    </wiki:Link>
+  </li>
+  </wiki:PageType>
+  </wiki:CheckRequestContext>
+
   <%-- attachment   : included in the info menu
   <wiki:CheckRequestContext context='view|info|rename|diff|rename|edit|comment|conflict'>
   <wiki:PageExists>

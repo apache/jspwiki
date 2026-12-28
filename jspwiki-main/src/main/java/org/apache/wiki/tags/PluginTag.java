@@ -123,8 +123,9 @@ public class PluginTag
             }
             catch( final Exception e )
             {
+                // e.getMessage() may carry server-side details; log it in full and keep the client-facing message generic.
                 LOG.error( "Failed to insert plugin", e );
-                throw new JspException( "Tag failed, check logs: "+e.getMessage() );
+                throw new JspException( "Tag failed, check logs for details." );
             }
         }
         return EVAL_PAGE;
@@ -146,7 +147,7 @@ public class PluginTag
         catch( final Exception e )
         {
             LOG.error( "Failed to insert plugin", e );
-            throw new JspException( "Tag failed, check logs: "+e.getMessage() );
+            throw new JspException( "Tag failed, check logs for details." );
         }
         
         return SKIP_BODY;

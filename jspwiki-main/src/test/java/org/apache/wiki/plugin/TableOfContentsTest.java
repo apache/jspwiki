@@ -22,8 +22,14 @@
  */
 package org.apache.wiki.plugin;
 
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.wiki.HttpMockFactory;
 import org.apache.wiki.TestEngine;
 import org.apache.wiki.api.core.Context;
+import org.apache.wiki.api.core.ContextEnum;
+import org.apache.wiki.api.core.Page;
 import org.apache.wiki.api.exceptions.WikiException;
 import org.apache.wiki.api.spi.Wiki;
 import org.apache.wiki.pages.PageManager;
@@ -31,6 +37,10 @@ import org.apache.wiki.render.RenderingManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  *
@@ -44,6 +54,12 @@ public class TableOfContentsTest
     public void tearDown() throws Exception {
         testEngine.getManager( PageManager.class ).deletePage( "Test" );
         testEngine.deleteTestPage( "TestChild" );
+        testEngine.deleteTestPage( "Included" );
+        testEngine.deleteTestPage( "Secret" );
+        testEngine.deleteTestPage( "CircularA" );
+        testEngine.deleteTestPage( "CircularB" );
+        testEngine.deleteTestPage( "NestedB" );
+        testEngine.deleteTestPage( "NestedC" );
     }
 
     @Test
@@ -223,6 +239,20 @@ public class TableOfContentsTest
     }
 
     @Test
+    public void testInsertedPageHeadingsAreListed() throws Exception {
+        final String included = "!!!Included Heading\n\nSome text.\n\n[{ALLOW view Anonymous}]";
+        testEngine.saveText( "Included", included );
+
+        final String src = "[{TableOfContents}]\n\n[{InsertPage page='Included'}]";
+        testEngine.saveText( "Test", src );
+
+        final String res = testEngine.getI18nHTML( "Test" );
+
+        Assertions.assertTrue( res.contains( "href=\"#section-Included-IncludedHeading\"" ), res );
+        Assertions.assertTrue( res.contains( "id=\"section-Included-IncludedHeading\"" ), res );
+    }
+
+    @Test
     public void testSimilarNames() throws WikiException
     {
         final String src = "[{TableOfContents}]\n\n!Test\n\n!Test\n\n";
@@ -261,16 +291,112 @@ public class TableOfContentsTest
         Assertions.assertNull( context.getVariable( Context.VAR_RENDERED_TEXT ) );
     }
 
-    /** A page inserted before the table of contents must not change which headings the table lists. */
+    /** The headings of a page inserted before the table of contents are listed too, wherever in the page it was inserted. */
     @Test
-    public void testTableOfContentsAfterInsertedPageListsHeadingsOfItsOwnText() throws Exception {
+    public void testTableOfContentsListsHeadingsOfAPageInsertedBeforeIt() throws Exception {
         testEngine.saveText( "TestChild", "!!!ChildHeading\n" );
         testEngine.saveText( "Test", "[{InsertPage page='TestChild'}]\n\n[{TableOfContents}]\n\n!!!ParentHeading\n" );
 
         final String res = testEngine.getI18nHTML( "Test" );
 
         Assertions.assertTrue( res.contains( "<a class=\"wikipage\" href=\"#section-Test-ParentHeading\">ParentHeading</a>" ), "parent in the list" );
-        Assertions.assertFalse( res.contains( "<a class=\"wikipage\" href=\"#section-TestChild-ChildHeading\">" ), "child not in the list" );
+        Assertions.assertTrue( res.contains( "<a class=\"wikipage\" href=\"#section-TestChild-ChildHeading\">" ), "child in the list" );
+    }
+
+    /** A page the current user cannot view must not leak its heading titles into the including page's table of contents. */
+    @Test
+    public void testInsertedPageHeadingsNotLeakedWithoutViewPermission() throws Exception {
+        testEngine.saveText( "Secret", "[{ALLOW view Admin}]\n!!!SecretHeading\n" );
+        testEngine.saveText( "Test", "[{TableOfContents}]\n\n[{InsertPage page='Secret'}]\n\n!!!PublicHeading\n" );
+
+        final String res = testEngine.getI18nHTML( "Test" );
+
+        Assertions.assertFalse( res.contains( "SecretHeading" ), res );
+        Assertions.assertTrue( res.contains( "<a class=\"wikipage\" href=\"#section-Test-PublicHeading\">PublicHeading</a>" ), res );
+    }
+
+    /** A circular include with a table of contents present must terminate, and list exactly the headings that are actually rendered. */
+    @Test
+    public void testCircularIncludeWithTableOfContentsDoesNotLoopOrDuplicateBeyondTheActualRender() throws Exception {
+        testEngine.saveText( "CircularA", "[{TableOfContents}]\n\n!!!HeadingA\n\n[{InsertPage page='CircularB'}]" );
+        testEngine.saveText( "CircularB", "!!!HeadingB\n\n[{InsertPage page='CircularA'}]" );
+
+        final String res = testEngine.getI18nHTML( "CircularA" );
+
+        Assertions.assertTrue( res.contains( "Circular reference" ), res );
+
+        final int tocEnd = res.indexOf( "</div>\n</div>\n\n</p>" );
+        final String tocPart = res.substring( 0, tocEnd );
+        final String bodyPart = res.substring( tocEnd );
+
+        final int renderedHeadingACount = StringUtils.countMatches( bodyPart, "<h2 id=\"section-CircularA-HeadingA\"" );
+        final int listedHeadingACount = StringUtils.countMatches( tocPart, "href=\"#section-CircularA-HeadingA\">HeadingA</a>" );
+        final int renderedHeadingBCount = StringUtils.countMatches( bodyPart, "<h2 id=\"section-CircularB-HeadingB\"" );
+        final int listedHeadingBCount = StringUtils.countMatches( tocPart, "href=\"#section-CircularB-HeadingB\">HeadingB</a>" );
+
+        Assertions.assertEquals( 2, renderedHeadingACount, "HeadingA is rendered by CircularA itself and once more via CircularB's include before the circular reference is caught: " + res );
+        Assertions.assertEquals( 2, listedHeadingACount, "the table of contents must list exactly as many occurrences of HeadingA as are actually rendered: " + res );
+        Assertions.assertEquals( 1, renderedHeadingBCount, "HeadingB is rendered once, via CircularA's include of CircularB: " + res );
+        Assertions.assertEquals( 1, listedHeadingBCount, "the table of contents must list exactly as many occurrences of HeadingB as are actually rendered: " + res );
+    }
+
+    /** A page inserted inside another inserted page must still surface its headings, each scan cleaning up its own listener. */
+    @Test
+    public void testDoublyNestedIncludeListsAllHeadings() throws Exception {
+        testEngine.saveText( "NestedC", "!!!HeadingC\n" );
+        testEngine.saveText( "NestedB", "!!!HeadingB\n\n[{InsertPage page='NestedC'}]" );
+        testEngine.saveText( "Test", "[{TableOfContents}]\n\n[{InsertPage page='NestedB'}]\n\n!!!HeadingA\n" );
+
+        final String res = testEngine.getI18nHTML( "Test" );
+
+        Assertions.assertTrue( res.contains( "<a class=\"wikipage\" href=\"#section-Test-HeadingA\">HeadingA</a>" ), res );
+        Assertions.assertTrue( res.contains( "<a class=\"wikipage\" href=\"#section-NestedB-HeadingB\">HeadingB</a>" ), res );
+        Assertions.assertTrue( res.contains( "<a class=\"wikipage\" href=\"#section-NestedC-HeadingC\">HeadingC</a>" ), res );
+    }
+
+    /** The headings of content past {@code maxlength} must not be listed, since that content is never actually rendered. */
+    @Test
+    public void testMaxlengthTruncatesTheHeadingsSeenByTheTableOfContents() throws Exception {
+        testEngine.saveText( "Included", "Some leading text.\n\n!!!IncludedHeading\n" );
+        testEngine.saveText( "Test", "[{TableOfContents}]\n\n[{InsertPage page='Included' maxlength='10'}]" );
+
+        final String res = testEngine.getI18nHTML( "Test" );
+
+        Assertions.assertFalse( res.contains( "IncludedHeading" ), res );
+    }
+
+    /** When {@code maxlength} cuts off mid-heading, the TOC's anchor link must still point to the heading id that is actually rendered. */
+    @Test
+    public void testMaxlengthTruncatingMidHeadingKeepsTheTocLinkInSyncWithTheRenderedHeadingId() throws Exception {
+        testEngine.saveText( "Included", "!!!IncludedHeading with more words\n" );
+        testEngine.saveText( "Test", "[{TableOfContents}]\n\n[{InsertPage page='Included' maxlength='12'}]" );
+
+        final String res = testEngine.getI18nHTML( "Test" );
+
+        final Matcher tocLink = Pattern.compile( "<a class=\"wikipage\" href=\"#(section-Included-[^\"]*)\"" ).matcher( res );
+        Assertions.assertTrue( tocLink.find(), res );
+
+        final Matcher renderedHeading = Pattern.compile( "<h2 id=\"(section-Included-[^\"]*)\"" ).matcher( res );
+        Assertions.assertTrue( renderedHeading.find(), res );
+
+        Assertions.assertEquals( renderedHeading.group( 1 ), tocLink.group( 1 ), res );
+    }
+
+    /** A page hidden behind an already-set {@code show='once'} cookie is not rendered, so its headings must not be listed either. */
+    @Test
+    public void testShowOnceCookieHidesTheHeadingsSeenByTheTableOfContents() throws Exception {
+        testEngine.saveText( "Included", "!!!IncludedHeading\n" );
+        testEngine.saveText( "Test", "[{TableOfContents}]\n\n[{InsertPage page='Included' show='once'}]" );
+
+        final HttpServletRequest request = HttpMockFactory.createHttpRequest();
+        Mockito.doReturn( new Cookie[] { new Cookie( "JSPWiki.Once.Included", "x" ) } ).when( request ).getCookies();
+
+        final Page page = testEngine.getManager( PageManager.class ).getPage( "Test" );
+        final Context context = Wiki.context().create( testEngine, request, page );
+        context.setRequestContext( ContextEnum.PAGE_NONE.getRequestContext() );
+        final String res = testEngine.getManager( RenderingManager.class ).getHTML( context, page );
+
+        Assertions.assertFalse( res.contains( "IncludedHeading" ), res );
     }
 
 }
