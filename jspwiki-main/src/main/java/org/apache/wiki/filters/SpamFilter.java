@@ -292,7 +292,8 @@ public class SpamFilter extends BasePageFilter {
         message = TextUtil.replaceString( message, "\"", "\\\"" );
 
         final String uid = getUniqueID();
-        final String page   = ctx.getPage().getName();
+        // no real page behind contexts like WIKI_PREFS; log the request context instead of the front-page fallback
+        final String page   = ctx.getTarget() != null ? ctx.getPage().getName() : ctx.getRequestContext();
         final String addr   = ctx.getHttpRequest() != null ? HttpUtil.getRemoteAddress( ctx.getHttpRequest() ) : "-";
         final String reason;
         switch( type ) {
