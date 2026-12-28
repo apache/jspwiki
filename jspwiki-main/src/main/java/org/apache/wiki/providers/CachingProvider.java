@@ -253,27 +253,7 @@ public class CachingProvider implements PageProvider {
      */
     @Override
     public Collection< Page > getAllPages() throws ProviderException {
-        final Collection< Page > all;
-        if ( !allRequested.get() ) {
-            all = provider.getAllPages();
-            // Make sure that all pages are in the cache.
-            Synchronizer.synchronize(lock, () -> {
-                for( final Page p : all ) {
-                    cachingManager.put( CachingManager.CACHE_PAGES,  p.getName(), p );
-                }
-                allRequested.set( true );
-            });
-            pages.set( all.size() );
-        } else {
-            final List< String > keys = cachingManager.keys( CachingManager.CACHE_PAGES );
-            all = new TreeSet<>();
-            for( final String key : keys ) {
-                final Page cachedPage = cachingManager.get( CachingManager.CACHE_PAGES, key, () -> null );
-                if( cachedPage != null ) {
-                    all.add( cachedPage );
-                }
-            }
-        }
+        final Collection< Page > all = allRequested.get() ? readAllPagesFromCache() : readAllPagesFromProvider();
 
         if( cachingManager.enabled( CachingManager.CACHE_PAGES )
                 && pages.get() >= cachingManager.info( CachingManager.CACHE_PAGES ).getMaxElementsAllowed() ) {
@@ -284,6 +264,37 @@ public class CachingProvider implements PageProvider {
         }
 
         return all;
+    }
+
+    /**
+     *  Reads the full page list straight from the real provider and primes the cache with it.
+     */
+    private Collection< Page > readAllPagesFromProvider() throws ProviderException {
+        final Collection< Page > all = provider.getAllPages();
+        // Make sure that all pages are in the cache.
+        Synchronizer.synchronize( lock, () -> {
+            for( final Page p : all ) {
+                cachingManager.put( CachingManager.CACHE_PAGES, p.getName(), p );
+            }
+            allRequested.set( true );
+        } );
+        pages.set( all.size() );
+        return all;
+    }
+
+    /**
+     *  Reads the page list from the cache, falling back to {@link #readAllPagesFromProvider()} if entries have expired.
+     */
+    private Collection< Page > readAllPagesFromCache() throws ProviderException {
+        final List< String > keys = cachingManager.keys( CachingManager.CACHE_PAGES );
+        final Collection< Page > all = new TreeSet<>();
+        for( final String key : keys ) {
+            final Page cachedPage = cachingManager.get( CachingManager.CACHE_PAGES, key, () -> null );
+            if( cachedPage != null ) {
+                all.add( cachedPage );
+            }
+        }
+        return allRequested.get() ? all : readAllPagesFromProvider();
     }
 
     /**

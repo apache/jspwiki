@@ -60,7 +60,7 @@ Class: Wiki
 */
 var Wiki = {
 
-    version: "haddock04",  //js version, used to validate compatible preference cookies
+    version: "haddock05",  //js version, used to validate compatible preference cookies
 
     initialize: function(){
 
@@ -129,7 +129,7 @@ var Wiki = {
             //searchbox dropdown engines
             .add( ".searchbox .dropdown-menu", function(element){
                 var recentSearch = "RecentSearch",
-                    prefs = wiki.prefs;
+                    prefs = wiki.prefs.bind(wiki);
 
                 //activate Recent Searches functionality
                 new wiki.Recents( element, {
@@ -197,8 +197,8 @@ var Wiki = {
             sameSite = "strict";
         }
         return $.cookie.json({
-            name:"JSPWikiUserPrefs", 
-            path:this.BaseUrl, 
+            name:"JSPWikiUserPrefs",
+            path:this.BasePath,
             sameSite: sameSite,
             secure: flag,
             httpOnly: flag,
@@ -232,7 +232,26 @@ var Wiki = {
         }
 
         if( wiki.version != wiki.prefs("version") ){
+            //read the raw cookie before anything below deletes it, so the existing
+            //preferences can be migrated forward onto the new-version cookie instead
+            //of being lost; a cookie that fails to parse (corrupted or pre-JSON) is
+            //treated as absent and just falls through to the reset below
+            var oldPrefs;
+            try {
+                oldPrefs = JSON.parse( $.cookie("JSPWikiUserPrefs") );
+            } catch(e) {
+                oldPrefs = null;
+            }
+
             wiki.prefs("");
+            //also clear any stale cookie left behind at the browser's own default path,
+            //eg. by the pre-JSPWIKI-1049 unbound prefs() calls -- Path isn't readable from
+            //script, so this only catches a straggler that happens to sit on this directory
+            $.cookie.delete("JSPWikiUserPrefs");
+
+            if( oldPrefs ){
+                for( var k in oldPrefs ){ wiki.prefs(k, oldPrefs[k]); }
+            }
             wiki.prefs("version", wiki.version);
         }
 
@@ -418,20 +437,15 @@ var Wiki = {
     */
     meta: function(){
 
-        var url,
-            wiki = this,
-            host = location.host;
+        var wiki = this;
 
         $$("meta[name^=wiki]").each( function(el){
             wiki[el.get("name").slice(4)] = el.content || "";
         });
 
-        // BasePath: if JSPWiki is installed in the root, then we have to make sure that
-        // the cookie-cutter works properly here.
-        url = wiki.BaseUrl;
-        url = url ? url.slice(url.indexOf(host) + host.length, -1) : "";
-        wiki.BasePath = url || "/";
-        //console.log(url, host, "BaseUrl", wiki.BaseUrl, "BasePath: " + wiki.BasePath);
+        // wiki.BaseUrl is the servlet context path (eg "/JSPWiki", or "" at the ROOT context),
+        // which is already a valid cookie Path -- except when empty, which RFC 6265 disallows.
+        wiki.BasePath = wiki.BaseUrl || "/";
 
     },
 
@@ -487,11 +501,17 @@ var Wiki = {
 
     /*
     Function: getSections
-        Returns the list of all section headers, excluding the header of the Table Of Contents.
+        Returns the list of all section headers owned by this page, excluding the header of the
+        Table Of Contents and the headers of any transcluded page (eg. via the InsertPage plugin):
+        those belong to a different page and have their own, independent section numbering.
     */
     getSections: function(){
 
-        return $$(".page-content [id^=section]:not(#section-TOC)");
+        var pagename = this.PageName;
+
+        return $$(".page-content [id^=section]:not(#section-TOC)").filter( function(element){
+            return element.get("data-wikipage") === pagename;
+        });
 
     },
 
@@ -735,7 +755,7 @@ var Wiki = {
     resizer: function( handle, targets, dragCallback ){
 
         var pref = handle.get("data-pref"),
-            prefs = this.prefs,
+            prefs = this.prefs.bind(this),
             target;
 
         function showDragState(add){ handle.ifClass(add, "dragging"); }

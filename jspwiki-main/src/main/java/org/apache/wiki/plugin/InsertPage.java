@@ -18,21 +18,31 @@
  */
 package org.apache.wiki.plugin;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.apache.wiki.api.core.Context;
 import org.apache.wiki.api.core.ContextEnum;
 import org.apache.wiki.api.core.Engine;
 import org.apache.wiki.api.core.Page;
+import org.apache.wiki.api.exceptions.FilterException;
 import org.apache.wiki.api.exceptions.PluginException;
 import org.apache.wiki.api.exceptions.ProviderException;
+import org.apache.wiki.api.plugin.ParserStagePlugin;
 import org.apache.wiki.api.plugin.Plugin;
+import org.apache.wiki.api.plugin.PluginElement;
 import org.apache.wiki.auth.AuthorizationManager;
 import org.apache.wiki.auth.permissions.PermissionFactory;
+import org.apache.wiki.filters.FilterManager;
 import org.apache.wiki.pages.PageManager;
+import org.apache.wiki.parser.HeadingListener;
+import org.apache.wiki.parser.MarkupParser;
 import org.apache.wiki.preferences.Preferences;
 import org.apache.wiki.render.RenderingManager;
 import org.apache.wiki.util.HttpUtil;
 import org.apache.wiki.util.TextUtil;
+import org.apache.wiki.variables.VariableManager;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -56,7 +66,9 @@ import java.util.ResourceBundle;
  *
  *  @since 2.1.37
  */
-public class InsertPage implements Plugin {
+public class InsertPage implements Plugin, ParserStagePlugin {
+
+    private static final Logger LOG = LogManager.getLogger( InsertPage.class );
 
     /** Parameter name for setting the page.  Value is <tt>{@value}</tt>. */
     public static final String PARAM_PAGENAME  = "page";
@@ -91,10 +103,138 @@ public class InsertPage implements Plugin {
     public String getSnipExample() {
         return "InsertPage page='{pagename}'";
     }
+
+    /**
+     *  Why a page named by the {@code page} parameter was rejected for inclusion.
+     */
+    private enum Rejection { CIRCULAR, FORBIDDEN, PROVIDER_ERROR }
+
+    /**
+     *  Signals that a page resolved for inclusion cannot actually be included, and why.
+     */
+    private static final class InclusionException extends Exception {
+        private final Rejection reason;
+        private InclusionException( final Rejection reason ) {
+            this.reason = reason;
+        }
+    }
+
+    /**
+     *  Resolves the page named by {@code includedPage}, guarding against circular inclusion and checking that the current
+     *  user may view it. Shared by {@link #execute} and {@link #executeParser} so the two inclusion paths cannot drift apart.
+     *
+     *  @return the resolved page, or {@code null} if no such page exists
+     *  @throws InclusionException if the page exists but may not be included
+     */
+    private Page resolveIncludedPage( final Context context, final Engine engine, final String includedPage,
+                                       final List< String > previousIncludes ) throws InclusionException {
+        final Page page;
+        try {
+            final String pageName = engine.getFinalPageName( includedPage );
+            page = engine.getManager( PageManager.class ).getPage( Objects.requireNonNullElse( pageName, includedPage ) );
+        } catch( final ProviderException e ) {
+            throw new InclusionException( Rejection.PROVIDER_ERROR );
+        }
+        if( page == null ) {
+            return null;
+        }
+        if( previousIncludes.contains( page.getName() ) ) {
+            throw new InclusionException( Rejection.CIRCULAR );
+        }
+        final AuthorizationManager mgr = engine.getManager( AuthorizationManager.class );
+        if( !mgr.checkPermission( context.getWikiSession(), PermissionFactory.getPagePermission( page, "view" ) ) ) {
+            throw new InclusionException( Rejection.FORBIDDEN );
+        }
+        return page;
+    }
+
+    /**
+     *  Cookie name under which a {@code show='once'} inclusion of {@code page} remembers that it has already been shown,
+     *  or {@code null} if the inclusion is not marked {@code show='once'}.
+     */
+    private String onceCookieName( final Page page, final boolean showOnce ) {
+        return showOnce ? ONCE_COOKIE + TextUtil.urlEncodeUTF8( page.getName() ).replaceAll( "\\+", "%20" ) : null;
+    }
+
+    /**
+     *  Whether an inclusion marked {@code show='once'} has already been shown and must therefore be skipped.
+     */
+    private boolean isSuppressedByOnceCookie( final Context context, final String cookieName ) {
+        return cookieName != null && HttpUtil.retrieveCookieValue( context.getHttpRequest(), cookieName ) != null;
+    }
+
+    /**
+     *  The chain of pages currently being included, read from {@link #ATTR_RECURSE}.
+     */
+    @SuppressWarnings( "unchecked" )
+    private List< String > previousIncludes( final Context context ) {
+        return Objects.requireNonNullElseGet( ( List< String > ) context.getVariable( ATTR_RECURSE ), ArrayList::new );
+    }
+
+    /**
+     *  Pushes {@code page} onto the inclusion chain, guarding against circular references in nested includes.
+     */
+    private void pushInclude( final Context context, final List< String > previousIncludes, final Page page ) {
+        previousIncludes.add( page.getName() );
+        context.setVariable( ATTR_RECURSE, previousIncludes );
+    }
+
+    /**
+     *  Pops {@code page} off the inclusion chain pushed by {@link #pushInclude}.
+     */
+    private void popInclude( final Context context, final List< String > previousIncludes, final Page page ) {
+        previousIncludes.remove( page.getName() );
+        context.setVariable( ATTR_RECURSE, previousIncludes );
+    }
+
+    /**
+     *  Clones {@code context} for rendering or scanning {@code page} in the context of its own page, so that its links
+     *  resolve correctly.
+     */
+    private Context cloneForInclusion( final Context context, final Page page ) {
+        final Context includedContext = context.clone();
+        includedContext.setPage( page );
+        includedContext.setRealPage( page );
+        return includedContext;
+    }
+
+    /**
+     *  The result of {@link #includedText}: the prepared text, and whether it was truncated.
+     */
+    private static final class IncludedText {
+        private final String text;
+        private final boolean truncated;
+
+        private IncludedText( final String text, final boolean truncated ) {
+            this.text = text;
+            this.truncated = truncated;
+        }
+    }
+
+    /**
+     *  Extracts {@code page}'s text, applies the optional section extraction and truncates the result to {@code maxlen},
+     *  appending the same suffix the rendered inclusion shows whenever it is cut. Shared by {@link #execute} and
+     *  {@link #executeParser} so the heading scan always cuts the text in exactly the place it is actually rendered,
+     *  keeping scanned heading ids and rendered heading ids in sync.
+     *
+     *  @throws IllegalArgumentException if the requested section does not exist
+     */
+    private IncludedText includedText( final Engine engine, final Page page, final int section, final int maxlen ) {
+        String pageData = engine.getManager( PageManager.class ).getPureText( page );
+        if( section != -1 ) {
+            pageData = TextUtil.getSection( pageData, section );
+        }
+        final boolean truncated = pageData.length() > maxlen;
+        if( truncated ) {
+            pageData = pageData.substring( 0, maxlen ) + " ...";
+        }
+        return new IncludedText( pageData, truncated );
+    }
+
     /**
      *  {@inheritDoc}
      */
-    @Override @SuppressWarnings("unchecked")
+    @Override
     public String execute( final Context context, final Map<String, String> params ) throws PluginException {
         final Engine engine = context.getEngine();
 
@@ -119,93 +259,60 @@ public class InsertPage implements Plugin {
         }
 
         if( includedPage != null ) {
+            final List< String > previousIncludes = previousIncludes( context );
+
             final Page page;
             try {
-                final String pageName = engine.getFinalPageName( includedPage );
-                page = engine.getManager(PageManager.class).getPage(Objects.requireNonNullElse(pageName, includedPage));
-            } catch( final ProviderException e ) {
-                res.append( "<span class=\"error\">Page could not be found by the page provider.</span>" );
-                return res.toString();
+                page = resolveIncludedPage( context, engine, includedPage, previousIncludes );
+            } catch( final InclusionException e ) {
+                if( e.reason == Rejection.CIRCULAR ) {
+                    return "<span class=\"error\">Error: Circular reference - you can't include a page in itself!</span>";
+                }
+                if( e.reason == Rejection.PROVIDER_ERROR ) {
+                    return "<span class=\"error\">Page could not be found by the page provider.</span>";
+                }
+                return "<span class=\"error\">You do not have permission to view this included page.</span>";
             }
 
             if( page != null ) {
-                //  Check for recursivity
-                List<String> previousIncludes = context.getVariable( ATTR_RECURSE );
-
-                if( previousIncludes != null ) {
-                    if( previousIncludes.contains( page.getName() ) ) {
-                        return "<span class=\"error\">Error: Circular reference - you can't include a page in itself!</span>";
-                    }
-                } else {
-                    previousIncludes = new ArrayList<>();
-                }
-
-                // Check for permissions
-                final AuthorizationManager mgr = engine.getManager( AuthorizationManager.class );
-
-                if( !mgr.checkPermission( context.getWikiSession(), PermissionFactory.getPagePermission( page, "view") ) ) {
-                    res.append("<span class=\"error\">You do not have permission to view this included page.</span>");
-                    return res.toString();
-                }
-
-                // Show Once
-                // Check for page-cookie, only include page if cookie is not yet set
-                String cookieName = "";
-
-                if( showOnce ) {
-                    cookieName = ONCE_COOKIE + TextUtil.urlEncodeUTF8( page.getName() ).replaceAll( "\\+", "%20" );
-
-                    if( HttpUtil.retrieveCookieValue( context.getHttpRequest(), cookieName ) != null ) {
-                        return "";  //silent exit
-                    }
-
+                // Show Once: check for page-cookie, only include page if cookie is not yet set
+                final String cookieName = onceCookieName( page, showOnce );
+                if( isSuppressedByOnceCookie( context, cookieName ) ) {
+                    return "";  //silent exit
                 }
 
                 // move here, after premature exit points (permissions, page-cookie)
-                previousIncludes.add( page.getName() );
-                context.setVariable( ATTR_RECURSE, previousIncludes );
+                pushInclude( context, previousIncludes, page );
 
-                /**
-                 *  We want inclusion to occur within the context of
-                 *  its own page, because we need the links to be correct.
-                 */
+                try {
+                    // render within the included page's own context, so its links resolve correctly
+                    final Context includedContext = cloneForInclusion( context, page );
 
-                final Context includedContext = context.clone();
-                includedContext.setPage( page );
-                includedContext.setRealPage( page );
-
-                String pageData = engine.getManager( PageManager.class ).getPureText( page );
-                String moreLink = "";
-
-                if( section != -1 ) {
+                    final IncludedText included;
                     try {
-                        pageData = TextUtil.getSection( pageData, section );
+                        included = includedText( engine, page, section, maxlen );
                     } catch( final IllegalArgumentException e ) {
                         throw new PluginException( e.getMessage() );
                     }
+
+                    String moreLink = "";
+                    if( included.truncated ) {
+                        moreLink = "<p><a href=\""+context.getURL( ContextEnum.PAGE_VIEW.getRequestContext(),includedPage)+"\">"+rb.getString("insertpage.more")+"</a></p>";
+                    }
+
+                    res.append("<div class=\"inserted-page ");
+                    if( clazz != null ) res.append( clazz );
+                    if( !style.equals(DEFAULT_STYLE) ) res.append( "\" style=\"" ).append( style );
+                    if( showOnce ) res.append( "\" data-once=\"" ).append( cookieName );
+                    res.append("\" >");
+
+                    res.append( engine.getManager( RenderingManager.class ).textToHTML( includedContext, included.text ) );
+                    res.append( moreLink );
+
+                    res.append("</div>");
+                } finally {
+                    popInclude( context, previousIncludes, page );
                 }
-
-                if( pageData.length() > maxlen ) {
-                    pageData = pageData.substring( 0, maxlen )+" ...";
-                    moreLink = "<p><a href=\""+context.getURL( ContextEnum.PAGE_VIEW.getRequestContext(),includedPage)+"\">"+rb.getString("insertpage.more")+"</a></p>";
-                }
-
-                res.append("<div class=\"inserted-page ");
-                if( clazz != null ) res.append( clazz );
-                if( !style.equals(DEFAULT_STYLE) ) res.append( "\" style=\"" ).append( style );
-                if( showOnce ) res.append( "\" data-once=\"" ).append( cookieName );
-                res.append("\" >");
-
-                res.append( engine.getManager( RenderingManager.class ).textToHTML( includedContext, pageData ) );
-                res.append( moreLink );
-
-                res.append("</div>");
-
-                //
-                //  Remove the name from the stack; we're now done with this.
-                //
-                previousIncludes.remove( page.getName() );
-                context.setVariable( ATTR_RECURSE, previousIncludes );
             } else {
                 if( defaultstr != null ) {
                     res.append( defaultstr );
@@ -220,6 +327,71 @@ public class InsertPage implements Plugin {
             res.append( "</span>" );
         }
         return res.toString();
+    }
+
+    /**
+     *  {@inheritDoc}
+     *  <p>
+     *  Replays the headings of the inserted page into the {@link TableOfContents} that is currently scanning this page, if any.
+     *
+     *  @since 3.0.4
+     */
+    @Override
+    public void executeParser( final PluginElement element, final Context context, final Map< String, String > params ) {
+        final HeadingListener headingListener = context.getVariable( TableOfContents.ATTR_HEADING_LISTENER );
+        if( headingListener == null ) {
+            return;
+        }
+
+        final String includedPage = TextUtil.replaceEntities( params.get( PARAM_PAGENAME ) );
+        if( includedPage == null ) {
+            return;
+        }
+
+        final Engine engine = context.getEngine();
+        final List< String > previousIncludes = previousIncludes( context );
+
+        final Page page;
+        try {
+            page = resolveIncludedPage( context, engine, includedPage, previousIncludes );
+        } catch( final InclusionException e ) {
+            return;
+        }
+        if( page == null ) {
+            return;
+        }
+
+        final String cookieName = onceCookieName( page, "once".equals( params.get( PARAM_SHOW ) ) );
+        if( isSuppressedByOnceCookie( context, cookieName ) ) {
+            return;
+        }
+
+        pushInclude( context, previousIncludes, page );
+
+        try {
+            final int section = TextUtil.parseIntParameter( params.get( PARAM_SECTION ), -1 );
+            int maxlen         = TextUtil.parseIntParameter( params.get( PARAM_MAXLENGTH ), -1 );
+            if( maxlen == -1 ) {
+                maxlen = Integer.MAX_VALUE;
+            }
+
+            String pageData = includedText( engine, page, section, maxlen ).text;
+
+            final Context includedContext = cloneForInclusion( context, page );
+
+            final boolean runFilters = "true".equals( engine.getManager( VariableManager.class ).getValue( includedContext, VariableManager.VAR_RUNFILTERS, "true" ) );
+            if( runFilters ) {
+                pageData = engine.getManager( FilterManager.class ).doPreTranslateFiltering( includedContext, pageData );
+            }
+
+            final MarkupParser parser = engine.getManager( RenderingManager.class ).getParser( includedContext, pageData );
+            parser.addHeadingListener( headingListener );
+            parser.parse();
+        } catch( final IllegalArgumentException | IOException | FilterException e ) {
+            LOG.warn( "Unable to scan headings of inserted page '{}': {}", page.getName(), e.getMessage() );
+        } finally {
+            popInclude( context, previousIncludes, page );
+        }
     }
 
 }

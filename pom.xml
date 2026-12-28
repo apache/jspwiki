@@ -98,7 +98,7 @@
     <plugin.compiler.version>3.16.0</plugin.compiler.version>
     <plugin.dependency.version>3.11.0</plugin.dependency.version>
     <plugin.enforcer.version>3.7.0</plugin.enforcer.version>
-    <plugin.failsafe.version>3.6.1</plugin.failsafe.version>
+    <plugin.failsafe.version>3.7.0</plugin.failsafe.version>
     <plugin.install.version>3.2.0</plugin.install.version>
     <plugin.jar.version>3.5.1</plugin.jar.version>
     <plugin.javadoc.version>3.12.0</plugin.javadoc.version>

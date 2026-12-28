@@ -66,7 +66,11 @@ $.cookie = function (name, value, options) {
     }
     document.cookie = brownies;
 }
-$.cookie.delete = function (name) { $.cookie(name, "", { expiry: -1 }); }
+$.cookie.delete = function (name, options) {
+    var params = { expiry: -1 };
+    if (options && "path" in options) { params.path = options.path; }
+    $.cookie(name, "", params);
+}
 
 
 /*
@@ -82,7 +86,7 @@ $.cookie.json = function (cookieParams, key, value) {
     var $cookie = $.cookie,
         json = $cookie(cookieParams);  //read the browser cookie
 
-    if (key == "") { $cookie.delete(cookieParams.name); }
+    if (key == "") { $cookie.delete(cookieParams.name, cookieParams); }
 
     json = JSON.parse(json) || {};  //ffs: do we need to catch SyntaxError?
 
