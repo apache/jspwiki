@@ -21,8 +21,9 @@ package org.apache.wiki;
 import org.apache.wiki.api.core.Engine;
 import org.apache.wiki.api.core.Page;
 import org.apache.wiki.api.providers.PageProvider;
+import org.apache.wiki.api.core.AclEntry;
 import org.apache.wiki.auth.acl.Acl;
-import org.apache.wiki.auth.acl.AclEntry;
+import org.apache.wiki.auth.acl.AclEntryImpl;
 import org.apache.wiki.auth.acl.AclImpl;
 import org.apache.wiki.pages.PageManager;
 
@@ -322,9 +323,14 @@ public class WikiPage implements Page {
 
         if( m_accessList != null ) {
             p.m_accessList = new AclImpl();
-            for( final Enumeration< AclEntry > entries = m_accessList.entries(); entries.hasMoreElements(); ) {
+            for( final Enumeration< AclEntry > entries = m_accessList.aclEntries(); entries.hasMoreElements(); ) {
                 final AclEntry e = entries.nextElement();
-                p.m_accessList.addEntry( e );
+                final AclEntry copy = new AclEntryImpl();
+                copy.setPrincipal( e.getPrincipal() );
+                for( final Enumeration< java.security.Permission > perms = e.permissions(); perms.hasMoreElements(); ) {
+                    copy.addPermission( perms.nextElement() );
+                }
+                p.m_accessList.addEntry( copy );
             }
         }
             
