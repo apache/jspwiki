@@ -27,7 +27,7 @@
   wiki.getManager( AuthenticationManager.class ).logout( request );
 
   // Clear the user cookie
-  CookieAssertionLoginModule.clearUserCookie( response );
+  CookieAssertionLoginModule.clearUserCookie( request, response );
 
   // Delete the login cookie
   CookieAuthenticationLoginModule.clearLoginCookie( wiki, request, response );
