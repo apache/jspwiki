@@ -744,7 +744,9 @@ public class DefaultReferenceManager extends BasePageFilter implements Reference
         if( c != null ) {
             for( final String key : c ) {
                 final Collection< ? > dref = m_referredBy.get( key );
-                dref.remove( pagename );
+                if( dref != null ) {
+                    dref.remove( pagename );
+                }
             }
         }
 
