@@ -20,6 +20,8 @@ under the License.
 ** 2026-12-27 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.4-git-1_
+
+* [JSPWIKI-117](https://issues.apache.org/jira/browse/JSPWIKI-117) the spam log no longer blames the front page for rejected account-creation attempts: `UserPreferences.jsp` has no real `WikiPage` behind it, so `SpamFilter` now logs the request context (e.g. `prefs`) instead of the front page it falls back to internally; a real rejected edit still logs the actual page name
 * `BasicAttachmentProvider` now checks that a legacy fallback path for an attachment's directory stays inside its page's directory before asking the file system whether that path exists, instead of only checking the path it ends up returning
 * A failing custom tag (`PluginTag`, and any tag built on `WikiTagBase`) no longer repeats the underlying exception's own message on the page; the exception is still logged in full, the page just gets a generic notice.
 * Mark the assertion and user-preferences cookies Secure when the clearing request is HTTPS, matching how they were set, instead of always marking the clearing cookie Secure regardless of the connection
