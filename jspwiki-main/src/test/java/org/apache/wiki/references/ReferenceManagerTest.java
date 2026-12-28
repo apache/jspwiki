@@ -81,6 +81,15 @@ public class ReferenceManagerTest  {
     }
 
     @Test
+    public void testClearPageEntriesForReferencedPageThenReferrerDoesNotThrow() throws Exception {
+        engine.saveText( "RefA", "[RefB]" );
+        engine.saveText( "RefB", "content" );
+
+        mgr.clearPageEntries( "RefB" );
+        Assertions.assertDoesNotThrow( () -> mgr.clearPageEntries( "RefA" ) );
+    }
+
+    @Test
     public void testUnreferenced() {
         final Collection< String > c = mgr.findUnreferenced();
         Assertions.assertTrue( c.contains( "TestPage" ), "Unreferenced page not found by ReferenceManager" );
