@@ -16,10 +16,10 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
-
+** 2026-12-25 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.4-git-1_
-* 
+* [JSPWIKI-1174](https://issues.apache.org/jira/browse/JSPWIKI-1174) Display excerpts along with the page name/link for the ReferringPagesPlugin
 * [JSPWIKI-1446](https://issues.apache.org/jira/browse/JSPWIKI-1446): `XMLGroupDatabase` now escapes the modifier name the same way it already escapes the creator and members, so a principal name with an `&` no longer leaves invalid XML in `groups.xml`
 * [JSPWIKI-1445](https://issues.apache.org/jira/browse/JSPWIKI-1445): deleting a page that referenced an already-deleted page threw a `NullPointerException` from `DefaultReferenceManager.clearPageEntries()` instead of completing the deletion
 * [JSPWIKI-613](https://issues.apache.org/jira/browse/JSPWIKI-613) Headings from a page transcluded via the InsertPage plugin no longer get a section-edit link; the host page's own section links keep the right index

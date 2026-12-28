@@ -71,6 +71,14 @@ public class ReferralPluginsViewPermissionTest {
         return Wiki.context().create( engine, request, Wiki.contents().page( engine, "RpvPublic" ) );
     }
 
+    private Context admin() throws Exception {
+        final HttpServletRequest request = HttpMockFactory.createHttpRequest();
+        final Session session = Wiki.session().find( engine, request );
+        engine.getManager( AuthenticationManager.class ).login( session, request, Users.ADMIN, Users.ADMIN_PASS );
+        Assertions.assertTrue( session.isAuthenticated() );
+        return Wiki.context().create( engine, request, Wiki.contents().page( engine, "RpvPublic" ) );
+    }
+
     private String run( final Context context, final String plugin ) throws Exception {
         return engine.getManager( PluginManager.class ).execute( context, "{INSERT org.apache.wiki.plugin." + plugin + "}" );
     }
@@ -140,6 +148,25 @@ public class ReferralPluginsViewPermissionTest {
         final String unused = run( context, "UnusedPagesPlugin" );
         Assertions.assertTrue( unused.contains( "RpvJanneOrphan" ), unused );
         Assertions.assertFalse( unused.contains( "RpvSecretOrphan" ), unused );
+    }
+
+    @Test
+    public void testReferringPagesPluginExcerptDoesNotLeakProtectedPageContent() throws Exception {
+        final String html = run( anonymous(), "ReferringPagesPlugin page=RpvTarget showExcerpt=true" );
+
+        // RpvPublic's own excerpt legitimately mentions "RpvSecret" as plain text (it is part of RpvPublic's own,
+        // viewable, body), so the link-visibility checks above cover the page name; what must never leak here is
+        // the restricted pages' own content, which is unique to them.
+        Assertions.assertTrue( html.contains( "RpvPublic" ), html );
+        Assertions.assertFalse( html.contains( "administrators" ), html );
+    }
+
+    @Test
+    public void testReferringPagesPluginExcerptShowsContentToAnAuthorizedViewer() throws Exception {
+        final String html = run( admin(), "ReferringPagesPlugin page=RpvTarget showExcerpt=true" );
+
+        Assertions.assertTrue( html.contains( "RpvSecret" ), html );
+        Assertions.assertTrue( html.contains( "administrators" ), html );
     }
 
 }

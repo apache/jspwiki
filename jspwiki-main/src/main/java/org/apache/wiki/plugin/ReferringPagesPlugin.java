@@ -25,6 +25,7 @@ import org.apache.wiki.api.core.ContextEnum;
 import org.apache.wiki.api.core.Page;
 import org.apache.wiki.api.exceptions.PluginException;
 import org.apache.wiki.api.plugin.Plugin;
+import org.apache.wiki.api.providers.PageProvider;
 import org.apache.wiki.pages.PageManager;
 import org.apache.wiki.preferences.Preferences;
 import org.apache.wiki.references.ReferenceManager;
@@ -45,6 +46,8 @@ import java.util.stream.Collectors;
  *  <li><b>max</b> - How many items to show.</li>
  *  <li><b>extras</b> - How to announce extras.</li>
  *  <li><b>page</b> - Which page to get the table of contents from.</li>
+ *  <li><b>showExcerpt</b> - Set to <tt>true</tt> to show a short excerpt of each referring page's content next to its link. (since 3.0.4)</li>
+ *  <li><b>excerptLength</b> - Maximum length, in characters, of the excerpt shown when <tt>showExcerpt</tt> is enabled; default is 100. (since 3.0.4)</li>
  *  </ul>
  *
  *  From AbstractReferralPlugin:
@@ -65,6 +68,21 @@ public class ReferringPagesPlugin extends AbstractReferralPlugin {
 
     /** Parameter name for choosing the page.  Value is <tt>{@value}</tt>. */
     public static final String PARAM_PAGE     = "page";
+
+    /** Parameter name for showing a short excerpt of each referring page's content next to its link.  Value is <tt>{@value}</tt>.
+     *  @since 3.0.4 */
+    public static final String PARAM_SHOW_EXCERPT = "showExcerpt";
+
+    /** Parameter name for setting the maximum length, in characters, of the excerpt shown when {@link #PARAM_SHOW_EXCERPT} is
+     *  enabled.  Value is <tt>{@value}</tt>.
+     *  @since 3.0.4 */
+    public static final String PARAM_EXCERPT_LENGTH = "excerptLength";
+
+    /** Default length, in characters, of the excerpt shown when {@link #PARAM_SHOW_EXCERPT} is enabled. */
+    private static final int DEFAULT_EXCERPT_LENGTH = 100;
+
+    /** Wiki markup characters that must be escaped with <tt>~</tt> so that excerpt text renders as plain prose. */
+    private static final String WIKI_MARKUP_CHARS = "|~\\*#-!'_[{]}%";
 
     @Override
     public String getDisplayName(Locale locale) {
@@ -100,6 +118,9 @@ public class ReferringPagesPlugin extends AbstractReferralPlugin {
             super.initialize( context, params );
 
             final int items = TextUtil.parseIntParameter( params.get( PARAM_MAX ), ALL_ITEMS );
+            final boolean showExcerpt = "true".equalsIgnoreCase( params.get( PARAM_SHOW_EXCERPT ) );
+            final int parsedExcerptLength = TextUtil.parseIntParameter( params.get( PARAM_EXCERPT_LENGTH ), DEFAULT_EXCERPT_LENGTH );
+            final int excerptLength = parsedExcerptLength > 0 ? parsedExcerptLength : DEFAULT_EXCERPT_LENGTH;
 
             String extras = TextUtil.replaceEntities( params.get( PARAM_EXTRAS ) );
             if( extras == null ) {
@@ -110,7 +131,9 @@ public class ReferringPagesPlugin extends AbstractReferralPlugin {
 
             if( links != null && !links.isEmpty()) {
                 links = filterAndSortCollection( links.stream().filter( name -> mayView( context, name ) ).collect( Collectors.toList() ) );
-                wikitext = wikitizeCollection( links, m_separator, items );
+                wikitext = showExcerpt
+                           ? wikitizeCollection( links, m_separator, items, name -> " - " + excerptOf( name, excerptLength ) )
+                           : wikitizeCollection( links, m_separator, items );
 
                 result.append( applyColumnsStyle( makeHTML( context, wikitext ) ) );
 
@@ -144,6 +167,34 @@ public class ReferringPagesPlugin extends AbstractReferralPlugin {
         }
 
         return "";
+    }
+
+    /**
+     *  Produces a single-line excerpt of a page's content, escaped so that it renders as plain prose rather
+     *  than being reinterpreted as wiki markup. Truncation is done on the pure, un-HTMLized text so that
+     *  it cannot cut an HTML entity in half; entities and wiki markup are then escaped around the already
+     *  truncated text.
+     *
+     *  @param pageName Name of the page to excerpt.
+     *  @param maxLength Maximum length, in characters, of the returned excerpt.
+     *  @return The escaped excerpt.
+     */
+    private String excerptOf( final String pageName, final int maxLength ) {
+        final String pagePureText = m_engine.getManager( PageManager.class ).getPureText( pageName, PageProvider.LATEST_VERSION );
+        final String flattened = pagePureText.trim().replaceAll( "\\s+", " " );
+        final String truncated = flattened.length() > maxLength ? flattened.substring( 0, maxLength ) + "..." : flattened;
+        final String excerpt = TextUtil.replaceEntities( truncated );
+
+        final StringBuilder escaped = new StringBuilder( excerpt.length() );
+        for( int i = 0; i < excerpt.length(); i++ ) {
+            final char ch = excerpt.charAt( i );
+            if( WIKI_MARKUP_CHARS.indexOf( ch ) >= 0 ) {
+                escaped.append( '~' );
+            }
+            escaped.append( ch );
+        }
+
+        return escaped.toString();
     }
 
 }

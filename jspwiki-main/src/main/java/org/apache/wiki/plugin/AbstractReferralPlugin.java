@@ -61,6 +61,7 @@ import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -344,6 +345,22 @@ public abstract class AbstractReferralPlugin implements Plugin {
      *  @return The WikiText
      */
     protected String wikitizeCollection( final Collection< String > links, final String separator, final int numItems ) {
+        return wikitizeCollection( links, separator, numItems, value -> "" );
+    }
+
+    /**
+     *  Makes WikiText from a Collection, appending to each link whatever {@code itemSuffix} produces for it, e.g. an excerpt
+     *  of the linked page's content.
+     *
+     *  @param links Collection to make into WikiText.
+     *  @param separator Separator string to use.
+     *  @param numItems How many items to show.
+     *  @param itemSuffix Produces, for a link's page name, the WikiText to append right after the link.
+     *  @return The WikiText
+     *  @since 3.0.4
+     */
+    protected String wikitizeCollection( final Collection< String > links, final String separator, final int numItems,
+                                         final Function< String, String > itemSuffix ) {
         if( links == null || links.isEmpty() ) {
             return "";
         }
@@ -368,7 +385,8 @@ public abstract class AbstractReferralPlugin implements Plugin {
                   .append( m_engine.getManager( RenderingManager.class ).beautifyTitle( value ) )
                   .append( "|" )
                   .append( value )
-                  .append( "]" );
+                  .append( "]" )
+                  .append( itemSuffix.apply( value ) );
             count++;
         }
 

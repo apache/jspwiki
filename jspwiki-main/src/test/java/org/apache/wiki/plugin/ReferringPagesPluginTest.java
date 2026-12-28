@@ -176,6 +176,54 @@ class ReferringPagesPluginTest  {
     }
 
     @Test
+    void testShowExcerpt() throws Exception {
+        final Context context2 = Wiki.context().create( engine, Wiki.contents().page( engine, "Foobar" ) );
+        final String res = manager.execute( context2, "{INSERT org.apache.wiki.plugin.ReferringPagesPlugin WHERE showExcerpt=true}" );
+
+        Assertions.assertTrue( res.contains( mkLink( "TestPage" ) ), "link" );
+        Assertions.assertTrue( res.contains( "Reference to" ), "excerpt" );
+    }
+
+    @Test
+    void testShowExcerptLength() throws Exception {
+        final String res = manager.execute( context, "{ReferringPagesPlugin showExcerpt=true,excerptLength=10,include='Foobar'}" );
+
+        Assertions.assertTrue( res.contains( "Reference ..." ), "excerpt truncated to 10 chars" );
+        Assertions.assertFalse( res.contains( "TestPage]." ), "excerpt does not run past the truncation length" );
+    }
+
+    @Test
+    void testShowExcerptRejectsNonPositiveExcerptLength() throws Exception {
+        final String resZero = manager.execute( context, "{ReferringPagesPlugin showExcerpt=true,excerptLength=0,include='Foobar'}" );
+        final String resNegative = manager.execute( context, "{ReferringPagesPlugin showExcerpt=true,excerptLength=-5,include='Foobar'}" );
+
+        Assertions.assertTrue( resZero.contains( "Reference to" ), resZero );
+        Assertions.assertTrue( resNegative.contains( "Reference to" ), resNegative );
+    }
+
+    @Test
+    void testShowExcerptDoesNotCutHtmlEntityInHalf() throws Exception {
+        // Overwrites the content of an already-referring fixture page rather than adding a new one: ReferenceManager's
+        // referrer index is never told about engine.deleteTestPage()'s raw file removal, so a brand new referring page
+        // would keep inflating the referrer count of TestPage for the rest of this test class.
+        engine.saveText( "Foobar2", "AB&CDEF padding padding padding padding. Reference to [TestPage]." );
+
+        final String res = manager.execute( context, "{ReferringPagesPlugin showExcerpt=true,excerptLength=4,include='Foobar2'}" );
+        Assertions.assertTrue( res.contains( "AB&amp;C..." ), res );
+    }
+
+    @Test
+    void testShowExcerptEscapesWikiMarkupInsteadOfRenderingIt() throws Exception {
+        engine.saveText( "Foobar2", "Reference to [TestPage]. __bold__ and [{INSERT CurrentTimePlugin}] in the body." );
+
+        final String res = manager.execute( context, "{ReferringPagesPlugin showExcerpt=true,include='Foobar2'}" );
+        Assertions.assertTrue( res.contains( "__bold__" ), res );
+        Assertions.assertFalse( res.contains( "<b>bold</b>" ), res );
+        Assertions.assertTrue( res.contains( "INSERT" ), res );
+        Assertions.assertTrue( res.contains( "CurrentTimePlugin" ), res );
+    }
+
+    @Test
     void testColumns() throws Exception {
         final String columnsWithLists = manager.execute( context, "{ReferringPagesPlugin columns=2 before='#' after='\\n'}" );
         Assertions.assertTrue( columnsWithLists.startsWith( "<div style=\"columns:2;-moz-columns:2;-webkit-columns:2;\"><ol><li>" ) );
