@@ -20,6 +20,7 @@ under the License.
 
 * _3.0.4-git-1_
 * 
+* [JSPWIKI-1446](https://issues.apache.org/jira/browse/JSPWIKI-1446): `XMLGroupDatabase` now escapes the modifier name the same way it already escapes the creator and members, so a principal name with an `&` no longer leaves invalid XML in `groups.xml`
 * [JSPWIKI-1445](https://issues.apache.org/jira/browse/JSPWIKI-1445): deleting a page that referenced an already-deleted page threw a `NullPointerException` from `DefaultReferenceManager.clearPageEntries()` instead of completing the deletion
 * [JSPWIKI-613](https://issues.apache.org/jira/browse/JSPWIKI-613) Headings from a page transcluded via the InsertPage plugin no longer get a section-edit link; the host page's own section links keep the right index
 * Fix for [JSPWIKI-1177](https://issues.apache.org/jira/browse/JSPWIKI-1177): Link to Page missing after Attachment delete - viewing an attachment directly left no way back to its parent page, since the "View" nav item is hidden while already in the `view` context; now shown for attachments, linking to the parent page
