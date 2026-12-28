@@ -18,6 +18,8 @@
  */
 package org.apache.wiki.auth.authorize;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
 import org.apache.wiki.TestEngine;
 import org.apache.wiki.WikiEngine;
 import org.apache.wiki.api.exceptions.WikiException;
@@ -30,6 +32,8 @@ import org.junit.jupiter.api.Test;
 
 import java.security.Principal;
 import java.util.Properties;
+import java.util.UUID;
+import org.apache.commons.io.FileUtils;
 
 
 /**
@@ -66,7 +70,7 @@ public class XMLGroupDatabaseTest {
         m_db.save( group, new WikiPrincipal( "Tester" ) );
 
         // Make sure the profile saved successfully
-        group = backendGroup( name );
+        group = backendGroup( name, m_db );
         Assertions.assertEquals( name, group.getName() );
         Assertions.assertEquals( oldUserCount + 1, m_db.groups().length );
 
@@ -84,29 +88,29 @@ public class XMLGroupDatabaseTest {
         Group group;
 
         // Group TV has 3 members
-        group = backendGroup( "TV" );
+        group = backendGroup( "TV", m_db );
         Assertions.assertEquals( "TV", group.getName() );
         Assertions.assertEquals( 3, group.members().length );
 
         // Group Literature has 2 members
-        group = backendGroup( "Literature" );
+        group = backendGroup( "Literature", m_db );
         Assertions.assertEquals( "Literature", group.getName() );
         Assertions.assertEquals( 2, group.members().length );
 
         // Group Art has no members
-        group = backendGroup( "Art" );
+        group = backendGroup( "Art", m_db );
         Assertions.assertEquals( "Art", group.getName() );
         Assertions.assertEquals( 0, group.members().length );
 
         // Group Admin has 1 member (Administrator)
-        group = backendGroup( "Admin" );
+        group = backendGroup( "Admin", m_db );
         Assertions.assertEquals( "Admin", group.getName() );
         Assertions.assertEquals( 1, group.members().length );
         Assertions.assertEquals( "Administrator", group.members()[ 0 ].getName() );
 
         // Group Archaeology doesn't exist
         try {
-            backendGroup( "Archaeology" );
+            backendGroup( "Archaeology", m_db );
             // We should never get here
             Assertions.fail();
         } catch( final NoSuchPrincipalException e ) {
@@ -128,7 +132,7 @@ public class XMLGroupDatabaseTest {
         m_db.save( group, new WikiPrincipal( "Tester" ) );
 
         // Make sure the profile saved successfully
-        group = backendGroup( name );
+        group = backendGroup( name, m_db );
         Assertions.assertEquals( name, group.getName() );
         Assertions.assertEquals( 3, group.members().length );
         Assertions.assertTrue( group.isMember( new WikiPrincipal( "Al" ) ) );
@@ -162,7 +166,7 @@ public class XMLGroupDatabaseTest {
         m_db.save( group, new WikiPrincipal( "Tester" ) );
 
         // Make sure the profile saved successfully
-        group = backendGroup( name );
+        group = backendGroup( name, m_db );
         Assertions.assertEquals( name, group.getName() );
 
         // Modify the members by adding the group; re-add Al while we're at it
@@ -182,7 +186,7 @@ public class XMLGroupDatabaseTest {
         Assertions.assertNotNull( group.getLastModified() );
 
         // Check the back-end; We should see the same thing
-        group = backendGroup( name );
+        group = backendGroup( name, m_db );
         members = group.members();
         Assertions.assertEquals( 4, members.length );
         Assertions.assertNotNull( group.getCreator() );
@@ -196,8 +200,38 @@ public class XMLGroupDatabaseTest {
         m_db.delete( group );
     }
 
-    private Group backendGroup( final String name ) throws WikiSecurityException {
-        final Group[] groups = m_db.groups();
+    @Test
+    public void testSaveModifierWithAmpersandRoundTrips() throws Exception {
+        XMLGroupDatabase m_db;
+        final Properties props = TestEngine.getTestProperties();
+        final File target = new File("target/testSaveModifierWithAmpersandRoundTrips" + UUID.randomUUID().toString() + ".xml");
+        FileUtils.copyFile(new File("src/test/resources/groupdatabase.xml" ), target);
+        props.put( XMLGroupDatabase.PROP_DATABASE, target.getAbsolutePath() );
+        final String m_wiki;
+        final WikiEngine engine = new TestEngine(props);
+        m_db = new XMLGroupDatabase();
+        m_db.initialize(engine, engine.getWikiProperties());
+        m_wiki = engine.getApplicationName();
+
+        final String name = "TestGroup" + System.currentTimeMillis();
+        final Group group = new Group( name, m_wiki );
+        m_db.save( group, new WikiPrincipal( "Research & Support" ) );
+
+        // The saved file must stay well-formed XML: no bare '&' in the modifier attribute.
+        final String xml = FileUtils.readFileToString( target, StandardCharsets.UTF_8 );
+        Assertions.assertFalse( xml.contains( "Research & Support" ) );
+
+        // Reloading from disk must round-trip the modifier back to its original value.
+        final XMLGroupDatabase m_db2 = new XMLGroupDatabase();
+        m_db2.initialize(engine, props);
+        final Group reloaded = backendGroup( name, m_db2 );
+        Assertions.assertEquals( "Research & Support", reloaded.getModifier() );
+
+        m_db.delete( group );
+    }
+
+    private Group backendGroup( final String name, final XMLGroupDatabase db ) throws WikiSecurityException {
+        final Group[] groups = db.groups();
         for( final Group group : groups ) {
             if( group.getName().equals( name ) ) {
                 return group;

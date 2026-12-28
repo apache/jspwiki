@@ -16,6 +16,11 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+** 2026-12-28 Arturo Bernal (abernal AT apache DOT org)**
+
+* _2.12.9-git-01_
+
+* [JSPWIKI-1445](https://issues.apache.org/jira/browse/JSPWIKI-1445) fixes encoding issues with xml group databases
 
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
