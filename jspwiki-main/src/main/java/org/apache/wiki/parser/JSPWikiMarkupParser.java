@@ -681,6 +681,9 @@ public class JSPWikiMarkupParser extends MarkupParser {
             throw new InternalWikiException( "Illegal heading type " + level );
         }
 
+        // Owning page, which differs from the viewed page for transcluded content.
+        el.setAttribute( "data-wikipage", pageName );
+
         return el;
     }
 

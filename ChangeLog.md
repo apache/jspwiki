@@ -20,6 +20,7 @@ under the License.
 
 * _3.0.4-git-1_
 * 
+* [JSPWIKI-613](https://issues.apache.org/jira/browse/JSPWIKI-613) Headings from a page transcluded via the InsertPage plugin no longer get a section-edit link; the host page's own section links keep the right index
 * Fix for [JSPWIKI-1177](https://issues.apache.org/jira/browse/JSPWIKI-1177): Link to Page missing after Attachment delete - viewing an attachment directly left no way back to its parent page, since the "View" nav item is hidden while already in the `view` context; now shown for attachments, linking to the parent page
 * [JSPWIKI-897](https://issues.apache.org/jira/browse/JSPWIKI-897) let an unbroken, one-word page name break across lines when printing the Haddock header instead of overflowing the page
 * [JSPWIKI-1065](https://issues.apache.org/jira/browse/JSPWIKI-1065) Inserted page content is not included in table of contents: `InsertPage` now forwards the headings of the page it transcludes to an enclosing `TableOfContents`, applying the same permission check, `maxlength` truncation and `show='once'` gating that the actual inclusion uses
