@@ -16,7 +16,7 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
-
+** 2026-12-25 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.4-git-1_
 * [JSPWIKI-1174](https://issues.apache.org/jira/browse/JSPWIKI-1174) Display excerpts along with the page name/link for the ReferringPagesPlugin
