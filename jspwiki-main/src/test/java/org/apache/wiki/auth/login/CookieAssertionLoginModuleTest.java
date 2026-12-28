@@ -36,6 +36,8 @@ import javax.security.auth.callback.CallbackHandler;
 import javax.security.auth.login.LoginException;
 import javax.security.auth.spi.LoginModule;
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletResponse;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 import java.security.Principal;
@@ -96,6 +98,32 @@ class CookieAssertionLoginModuleTest {
         } catch( final LoginException e ) {
             Assertions.fail( e.getMessage() );
         }
+    }
+
+    @Test
+    void testClearUserCookieOverHttpsIsSecure() {
+        final HttpServletResponse response = HttpMockFactory.createHttpResponse();
+        final HttpServletRequest request = HttpMockFactory.createHttpRequest();
+        Mockito.doReturn( true ).when( request ).isSecure();
+
+        CookieAssertionLoginModule.clearUserCookie( request, response );
+
+        final ArgumentCaptor< Cookie > captor = ArgumentCaptor.forClass( Cookie.class );
+        Mockito.verify( response ).addCookie( captor.capture() );
+        Assertions.assertTrue( captor.getValue().getSecure() );
+    }
+
+    @Test
+    void testClearUserCookieOverHttpIsNotSecure() {
+        final HttpServletResponse response = HttpMockFactory.createHttpResponse();
+        final HttpServletRequest request = HttpMockFactory.createHttpRequest();
+        Mockito.doReturn( false ).when( request ).isSecure();
+
+        CookieAssertionLoginModule.clearUserCookie( request, response );
+
+        final ArgumentCaptor< Cookie > captor = ArgumentCaptor.forClass( Cookie.class );
+        Mockito.verify( response ).addCookie( captor.capture() );
+        Assertions.assertFalse( captor.getValue().getSecure() );
     }
 
     /**
