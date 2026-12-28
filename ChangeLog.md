@@ -19,7 +19,7 @@ under the License.
 
 ** 2026-12-27 Arturo Bernal (abernal AT apache DOT org)**
 
-* _3.0.3-git-1_
+* _3.0.4-git-1_
 * Mark the assertion and user-preferences cookies Secure when the clearing request is HTTPS, matching how they were set, instead of always marking the clearing cookie Secure regardless of the connection
 * Add the Secure and HttpOnly attributes to the deprecated, request-less `CookieAssertionLoginModule.setUserCookie(HttpServletResponse, String)` overload
 
