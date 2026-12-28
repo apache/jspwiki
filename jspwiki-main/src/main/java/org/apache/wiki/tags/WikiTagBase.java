@@ -71,8 +71,9 @@ public abstract class WikiTagBase extends TagSupport implements TryCatchFinally 
 
             return doWikiStartTag();
         } catch( final Exception e ) {
+            // e.getMessage() can carry server-side details (e.g. a file path), so it stays out of the page.
             LOG.error( "Tag failed", e );
-            throw new JspException( "Tag failed, check logs: "+e.getMessage() );
+            throw new JspException( "Tag failed, check logs for details." );
         }
     }
 

@@ -124,6 +124,9 @@ public class CookieAssertionLoginModule extends AbstractLoginModule {
      *
      *  @param response The Servlet response
      *  @param name     The name to write into the cookie.
+     *  @deprecated use {@link #setUserCookie(PageContext, HttpServletResponse, String)}, which honours
+     *  {@code jspwiki.securecookie}. This overload has no request to detect the connection, so it always
+     *  marks the cookie Secure.
      */
     @Deprecated(forRemoval = true)
     public static void setUserCookie( final HttpServletResponse response, String name ) {
@@ -131,6 +134,8 @@ public class CookieAssertionLoginModule extends AbstractLoginModule {
         final Cookie userId = new Cookie( PREFS_COOKIE_NAME, name );
         //FIXME this should be adjustable
         userId.setMaxAge( 1001 * 24 * 60 * 60 ); // 1001 days is default.
+        userId.setHttpOnly( true );
+        userId.setSecure( true );
         response.addCookie( userId );
     }
     /**
@@ -159,10 +164,25 @@ public class CookieAssertionLoginModule extends AbstractLoginModule {
     /**
      *  Removes the user cookie from the response. This makes the user appear again as an anonymous coward.
      *
+     *  @param request  The servlet request, used to match the clearing cookie's Secure attribute to the
+     *                  connection it is sent over.
      *  @param response The servlet response.
+     *  @since 3.0.4
      */
+    public static void clearUserCookie( final HttpServletRequest request, final HttpServletResponse response ) {
+        HttpUtil.clearCookie( response, PREFS_COOKIE_NAME, request.isSecure() );
+    }
+
+    /**
+     *  Removes the user cookie from the response. This makes the user appear again as an anonymous coward.
+     *
+     *  @param response The servlet response.
+     *  @deprecated use {@link #clearUserCookie(HttpServletRequest, HttpServletResponse)}; this overload has
+     *  no request to detect the connection, so it always marks the clearing cookie Secure.
+     */
+    @Deprecated( forRemoval = true )
     public static void clearUserCookie( final HttpServletResponse response ) {
-        HttpUtil.clearCookie( response, PREFS_COOKIE_NAME );
+        HttpUtil.clearCookie( response, PREFS_COOKIE_NAME, true );
     }
 
 }
