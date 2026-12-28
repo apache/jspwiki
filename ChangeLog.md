@@ -20,6 +20,7 @@ under the License.
 ** 2026-12-27 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.4-git-1_
+* Fix for [JSPWIKI-1049](https://issues.apache.org/jira/browse/JSPWIKI-1049): user preferences were not saved reliably because the `JSPWikiUserPrefs` cookie writer was called unbound from two call sites, so `this.BasePath` resolved to `undefined` and the browser fell back to its own per-directory default path instead of the one JSPWiki intended. `wiki.BasePath` is now derived directly from the servlet context path (`wiki.BaseUrl`), replacing a string-slicing computation that produced garbage paths for some host names; `$.cookie.delete` no longer emits `path=undefined` when called without an explicit path. The first time a browser loads the new version, its existing preferences are migrated forward onto the corrected cookie path rather than lost, and a stale cookie left behind at the browser's old default path is cleaned up on a best-effort basis.
 
 * [JSPWIKI-117](https://issues.apache.org/jira/browse/JSPWIKI-117) the spam log no longer blames the front page for rejected account-creation attempts: `UserPreferences.jsp` has no real `WikiPage` behind it, so `SpamFilter` now logs the request context (e.g. `prefs`) instead of the front page it falls back to internally; a real rejected edit still logs the actual page name
 * `BasicAttachmentProvider` now checks that a legacy fallback path for an attachment's directory stays inside its page's directory before asking the file system whether that path exists, instead of only checking the path it ends up returning
