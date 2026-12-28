@@ -253,6 +253,36 @@ public class XMLGroupDatabaseTest {
         m_db.delete( group );
     }
 
+    @Test
+    public void testSaveModifierWithAmpersandRoundTrips() throws Exception {
+        XMLGroupDatabase m_db;
+        final Properties props = TestEngine.getTestProperties();
+        final File target = new File("target/XMLUserDatabaseTest" + UUID.randomUUID().toString() + ".xml");
+        FileUtils.copyFile(new File("src/test/resources/groupdatabase.xml" ), target);
+        props.put( XMLGroupDatabase.PROP_DATABASE, target.getAbsolutePath() );
+        final String m_wiki;
+        final WikiEngine engine = new TestEngine(props);
+        m_db = new XMLGroupDatabase();
+        m_db.initialize(engine, engine.getWikiProperties());
+        m_wiki = engine.getApplicationName();
+
+        final String name = "TestGroup" + System.currentTimeMillis();
+        final Group group = new Group( name, m_wiki );
+        m_db.save( group, new WikiPrincipal( "Research & Support" ) );
+
+        // The saved file must stay well-formed XML: no bare '&' in the modifier attribute.
+        final String xml = FileUtils.readFileToString( target, StandardCharsets.UTF_8 );
+        Assertions.assertFalse( xml.contains( "Research & Support" ) );
+
+        // Reloading from disk must round-trip the modifier back to its original value.
+        final XMLGroupDatabase m_db2 = new XMLGroupDatabase();
+        m_db2.initialize(engine, engine.getWikiProperties());
+        final Group reloaded = backendGroup( name, m_db2 );
+        Assertions.assertEquals( "Research & Support", reloaded.getModifier() );
+
+        m_db.delete( group );
+    }
+
     private Group backendGroup( final String name, final XMLGroupDatabase m_db ) throws WikiSecurityException {
         final Group[] groups = m_db.groups();
         for( final Group group : groups ) {
