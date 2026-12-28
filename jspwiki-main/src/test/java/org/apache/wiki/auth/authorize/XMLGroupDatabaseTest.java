@@ -18,6 +18,7 @@
  */
 package org.apache.wiki.auth.authorize;
 
+import org.apache.commons.io.FileUtils;
 import org.apache.wiki.TestEngine;
 import org.apache.wiki.WikiEngine;
 import org.apache.wiki.api.exceptions.WikiException;
@@ -28,8 +29,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.Properties;
+import java.util.UUID;
 
 
 /**
@@ -194,6 +198,39 @@ public class XMLGroupDatabaseTest {
 
         // Remove the group
         m_db.delete( group );
+    }
+
+    @Test
+    public void testSaveModifierWithAmpersandRoundTrips() throws Exception {
+        final Properties props = TestEngine.getTestProperties();
+        final File target = new File( "target/XMLGroupDatabaseTest" + UUID.randomUUID().toString() + ".xml" );
+        FileUtils.copyFile( new File( "src/test/resources/groupdatabase.xml" ), target );
+        props.put( XMLGroupDatabase.PROP_DATABASE, target.getAbsolutePath() );
+        final WikiEngine engine = new TestEngine( props );
+        final XMLGroupDatabase db = new XMLGroupDatabase();
+        db.initialize( engine, props );
+        final String wiki = engine.getApplicationName();
+
+        final String name = "TestGroup" + System.currentTimeMillis();
+        final Group group = new Group( name, wiki );
+        db.save( group, new WikiPrincipal( "Research & Support" ) );
+
+        final String xml = FileUtils.readFileToString( target, StandardCharsets.UTF_8 );
+        Assertions.assertFalse( xml.contains( "Research & Support" ) );
+
+        final XMLGroupDatabase db2 = new XMLGroupDatabase();
+        db2.initialize( engine, props );
+        Group reloaded = null;
+        for( final Group g : db2.groups() ) {
+            if( g.getName().equals( name ) ) {
+                reloaded = g;
+                break;
+            }
+        }
+        Assertions.assertNotNull( reloaded );
+        Assertions.assertEquals( "Research & Support", reloaded.getModifier() );
+
+        db.delete( group );
     }
 
     private Group backendGroup( final String name ) throws WikiSecurityException {

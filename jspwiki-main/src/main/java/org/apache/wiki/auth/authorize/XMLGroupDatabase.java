@@ -357,7 +357,7 @@ public class XMLGroupDatabase implements GroupDatabase {
                 io.write( CREATED );
                 io.write( "=\"" + new SimpleDateFormat( DATE_FORMAT ).format( group.getCreated() ) + "\" " );
                 io.write( MODIFIER );
-                io.write( "=\"" + group.getModifier() + "\" " );
+                io.write( "=\"" + StringEscapeUtils.escapeXml11( group.getModifier() ) + "\" " );
                 io.write( LAST_MODIFIED );
                 io.write( "=\"" + new SimpleDateFormat( DATE_FORMAT ).format( group.getLastModified() ) + "\"" );
                 io.write( ">\n" );
