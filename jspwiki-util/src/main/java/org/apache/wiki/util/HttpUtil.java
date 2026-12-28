@@ -286,10 +286,34 @@ public final class HttpUtil {
         return currentOctet == 3;
     }
 
-    public static void clearCookie( final HttpServletResponse response, final String cookieName ) {
+    /**
+     * Clears a previously set cookie by expiring it immediately. {@code secure} must match the Secure
+     * attribute the cookie was originally set with: a plain HTTP request cannot overwrite a cookie marked
+     * Secure, so callers should normally pass {@code request.isSecure()} here.
+     *
+     * @param response the servlet response
+     * @param cookieName the name of the cookie to clear
+     * @param secure whether the clearing cookie should be marked Secure
+     * @since 3.0.4
+     */
+    public static void clearCookie( final HttpServletResponse response, final String cookieName, final boolean secure ) {
         final Cookie cookie = new Cookie( cookieName, "" );
         cookie.setMaxAge( 0 );
+        cookie.setSecure( secure );
         response.addCookie( cookie );
+    }
+
+    /**
+     * Clears a previously set cookie by expiring it immediately, marking the clearing cookie Secure.
+     *
+     * @param response the servlet response
+     * @param cookieName the name of the cookie to clear
+     * @deprecated use {@link #clearCookie(HttpServletResponse, String, boolean)}, passing the request's
+     * actual {@code isSecure()} so the clearing cookie can overwrite the original one.
+     */
+    @Deprecated( forRemoval = true )
+    public static void clearCookie( final HttpServletResponse response, final String cookieName ) {
+        clearCookie( response, cookieName, true );
     }
 
     /**
