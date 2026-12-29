@@ -36,6 +36,11 @@ under the License.
 * Mark the assertion and user-preferences cookies Secure when the clearing request is HTTPS, matching how they were set, instead of always marking the clearing cookie Secure regardless of the connection
 * Add the Secure and HttpOnly attributes to the deprecated, request-less `CookieAssertionLoginModule.setUserCookie(HttpServletResponse, String)` overload
 
+** 2026-12-25 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-929](https://issues.apache.org/jira/browse/JSPWIKI-929) Paragraphify a %%-div's own content when it is closed, not only the document root, so a %%quote or %%information block with more than one paragraph gets each one wrapped in a `<p>`; also fixes [JSPWIKI-930](https://issues.apache.org/jira/browse/JSPWIKI-930), which goes through the same code path
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
