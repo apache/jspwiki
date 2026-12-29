@@ -194,13 +194,14 @@ public class IfPlugin implements Plugin {
             // cannot be probed through the contains/is parameters.
             String content = null;
             final Page testedPage = context.getEngine().getManager( PageManager.class ).getPage( page );
-            if( testedPage != null && context.getEngine().getManager( AuthorizationManager.class )
-                    .checkPermission( context.getWikiSession(), PermissionFactory.getPagePermission( testedPage, "view" ) ) ) {
+            final boolean mayView = testedPage != null && context.getEngine().getManager( AuthorizationManager.class )
+                    .checkPermission( context.getWikiSession(), PermissionFactory.getPagePermission( testedPage, "view" ) );
+            if( mayView ) {
                 content = context.getEngine().getManager( PageManager.class ).getPureText(page, WikiProvider.LATEST_VERSION).trim();
             }
             include |= checkContains(content,contains);
             include |= checkIs(content,is);
-            include |= checkExists(context,page,exists);
+            include |= checkExists(mayView,exists);
         }
 
         if( var != null ) {
@@ -213,18 +214,20 @@ public class IfPlugin implements Plugin {
         return include;
     }
 
-    private static boolean checkExists( final Context context, final String page, final String exists ) {
+    private static boolean checkExists( final boolean mayView, final String exists ) {
         if( exists == null ) {
             return false;
         }
-        return !context.getEngine().getManager( PageManager.class ).wikiPageExists( page ) ^ TextUtil.isPositive(exists);
+        final boolean wantsExists = TextUtil.isPositive(exists);
+        return wantsExists ? mayView : !mayView;
     }
 
     private static boolean checkVarExists( final String varContent, final String exists ) {
         if( exists == null ) {
             return false;
         }
-        return varContent == null ^ TextUtil.isPositive( exists );
+        final boolean varExists = varContent != null;
+        return TextUtil.isPositive( exists ) ? varExists : !varExists;
     }
 
     private static boolean checkGroup( final Context context, final String group ) {

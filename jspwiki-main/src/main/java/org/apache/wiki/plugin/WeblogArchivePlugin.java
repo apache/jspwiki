@@ -24,6 +24,9 @@ import org.apache.wiki.api.core.Engine;
 import org.apache.wiki.api.core.Page;
 import org.apache.wiki.api.exceptions.PluginException;
 import org.apache.wiki.api.plugin.Plugin;
+import org.apache.wiki.auth.AuthorizationManager;
+import org.apache.wiki.auth.permissions.PagePermission;
+import org.apache.wiki.auth.permissions.PermissionFactory;
 import org.apache.wiki.util.TextUtil;
 
 import java.text.SimpleDateFormat;
@@ -82,7 +85,7 @@ public class WeblogArchivePlugin implements Plugin {
         sb.append( "<div class=\"weblogarchive\">\n" );
 
         //  Collect months that have blog entries
-        final Collection< Calendar > months = collectMonths( engine, weblogName );
+        final Collection< Calendar > months = collectMonths( context, weblogName );
         int year = 0;
 
         //  Output proper HTML.
@@ -108,7 +111,9 @@ public class WeblogArchivePlugin implements Plugin {
         return sb.toString();
     }
 
-    private SortedSet< Calendar > collectMonths( final Engine engine, final String page ) {
+    private SortedSet< Calendar > collectMonths( final Context context, final String page ) {
+        final Engine engine = context.getEngine();
+        final AuthorizationManager authMgr = engine.getManager( AuthorizationManager.class );
         final Comparator< Calendar > comp = new ArchiveComparator();
         final TreeSet<Calendar> res = new TreeSet<>( comp );
 
@@ -117,6 +122,9 @@ public class WeblogArchivePlugin implements Plugin {
         final List< Page > blogEntries = pl.findBlogEntries( engine, page, new Date(0L), new Date() );
 
         for( final Page p : blogEntries ) {
+            if( !authMgr.checkPermission( context.getWikiSession(), PermissionFactory.getPagePermission( p, PagePermission.VIEW_ACTION ) ) ) {
+                continue;
+            }
             // FIXME: Not correct, should parse page creation time.
             final Date d = p.getLastModified();
             final Calendar cal = Calendar.getInstance();
