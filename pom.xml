@@ -84,7 +84,7 @@
     <mockito.version>5.24.0</mockito.version>
     <neko-htmlunit.version>5.7.0</neko-htmlunit.version>
     <oro.version>2.0.8</oro.version>
-    <rome.version>2.1.0</rome.version>
+    <rome.version>2.2.0</rome.version>
     <sandler.version>0.5</sandler.version>
     <selenide.version>7.19.2</selenide.version>
     <slf4j.version>2.0.20</slf4j.version>
