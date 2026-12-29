@@ -189,18 +189,19 @@ public class IfPlugin implements Plugin {
         include |= checkIP(context, ip);
 
         if( page != null ) {
-            // Only read the target page's content if the requesting session is allowed to view it;
-            // otherwise behave exactly as if the content did not match, so ACL-protected content
-            // cannot be probed through the contains/is parameters.
+            // Only read the target page's content, or tell whether it exists, if the requesting session is
+            // allowed to view it; otherwise behave exactly as if the content did not match, so ACL-protected
+            // pages cannot be probed through the contains/is/exists parameters.
             String content = null;
             final Page testedPage = context.getEngine().getManager( PageManager.class ).getPage( page );
-            if( testedPage != null && context.getEngine().getManager( AuthorizationManager.class )
-                    .checkPermission( context.getWikiSession(), PermissionFactory.getPagePermission( testedPage, "view" ) ) ) {
+            final boolean mayViewPage = testedPage != null && context.getEngine().getManager( AuthorizationManager.class )
+                    .checkPermission( context.getWikiSession(), PermissionFactory.getPagePermission( testedPage, "view" ) );
+            if( mayViewPage ) {
                 content = context.getEngine().getManager( PageManager.class ).getPureText(page, WikiProvider.LATEST_VERSION).trim();
             }
             include |= checkContains(content,contains);
             include |= checkIs(content,is);
-            include |= checkExists(context,page,exists);
+            include |= checkExists(context,page,exists,mayViewPage);
         }
 
         if( var != null ) {
@@ -213,8 +214,8 @@ public class IfPlugin implements Plugin {
         return include;
     }
 
-    private static boolean checkExists( final Context context, final String page, final String exists ) {
-        if( exists == null ) {
+    private static boolean checkExists( final Context context, final String page, final String exists, final boolean mayView ) {
+        if( exists == null || !mayView ) {
             return false;
         }
         return !context.getEngine().getManager( PageManager.class ).wikiPageExists( page ) ^ TextUtil.isPositive(exists);

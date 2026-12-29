@@ -20,7 +20,6 @@ package org.apache.wiki.plugin;
 
 import org.apache.wiki.api.core.Context;
 import org.apache.wiki.api.core.ContextEnum;
-import org.apache.wiki.api.core.Engine;
 import org.apache.wiki.api.core.Page;
 import org.apache.wiki.api.exceptions.PluginException;
 import org.apache.wiki.api.plugin.Plugin;
@@ -66,8 +65,6 @@ public class WeblogArchivePlugin implements Plugin {
      */
     @Override
     public String execute( final Context context, final Map< String, String > params ) throws PluginException {
-        final Engine engine = context.getEngine();
-
         //  Parameters
         String weblogName = params.get( PARAM_PAGE );
 
@@ -82,7 +79,7 @@ public class WeblogArchivePlugin implements Plugin {
         sb.append( "<div class=\"weblogarchive\">\n" );
 
         //  Collect months that have blog entries
-        final Collection< Calendar > months = collectMonths( engine, weblogName );
+        final Collection< Calendar > months = collectMonths( context, weblogName );
         int year = 0;
 
         //  Output proper HTML.
@@ -108,15 +105,20 @@ public class WeblogArchivePlugin implements Plugin {
         return sb.toString();
     }
 
-    private SortedSet< Calendar > collectMonths( final Engine engine, final String page ) {
+    private SortedSet< Calendar > collectMonths( final Context context, final String page ) {
         final Comparator< Calendar > comp = new ArchiveComparator();
         final TreeSet<Calendar> res = new TreeSet<>( comp );
 
         final WeblogPlugin pl = new WeblogPlugin();
 
-        final List< Page > blogEntries = pl.findBlogEntries( engine, page, new Date(0L), new Date() );
+        final List< Page > blogEntries = pl.findBlogEntries( context.getEngine(), page, new Date(0L), new Date() );
 
         for( final Page p : blogEntries ) {
+            // the archive must not reveal, through the months it lists, that an entry exists in a given
+            // month on a blog whose entries the viewer may not view
+            if( !AbstractReferralPlugin.mayView( context, p.getName() ) ) {
+                continue;
+            }
             // FIXME: Not correct, should parse page creation time.
             final Date d = p.getLastModified();
             final Calendar cal = Calendar.getInstance();

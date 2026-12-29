@@ -114,6 +114,24 @@ public class WeblogPluginTest {
     }
 
     @Test
+    public void testCommentCountIsNotDisclosedWhenCommentsPageIsProtected() throws WikiException {
+        final WeblogEntryPlugin wep = new WeblogEntryPlugin();
+        final String blogEntryPage = wep.getNewEntryPage( testEngine, "Test7" );
+        testEngine.saveText( blogEntryPage, "Entry body" );
+        // the comments page can carry a stricter ACL than its blog entry
+        final String commentsPage = blogEntryPage.replace( "blogentry", "comments" );
+        testEngine.saveText( commentsPage, "[{ALLOW view Admin}]\n!!!A comment" );
+
+        final String src = "[{WeblogPlugin days='90' allowComments='true'}]";
+        testEngine.saveText( "Test7", src );
+
+        final String res = testEngine.getI18nHTML( "Test7" );
+        // "nc=" carries the guessed comment count on the add-comment link; an anonymous viewer, who
+        // may not view the comments page, must not be shown it or the comment count behind it
+        Assertions.assertFalse( res.contains( "nc=" ), res );
+    }
+
+    @Test
     public void testHeadingPatternNotPolynomial() throws Exception {
         final Field f = WeblogPlugin.class.getDeclaredField( "HEADINGPATTERN" );
         f.setAccessible( true );
