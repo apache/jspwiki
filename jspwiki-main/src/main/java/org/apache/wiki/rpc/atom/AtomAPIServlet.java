@@ -52,6 +52,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import org.apache.wiki.auth.AuthorizationManager;
+import org.apache.wiki.auth.permissions.PermissionFactory;
 import org.apache.wiki.util.HttpUtil;
 
 
@@ -105,9 +107,10 @@ public class AtomAPIServlet extends HttpServlet {
      *  {@inheritDoc}
      */
     @Override
-    public void doPost( final HttpServletRequest request, final HttpServletResponse response ) throws ServletException {
+    public void doPost( final HttpServletRequest request, final HttpServletResponse response ) throws ServletException, IOException {
         LOG.debug( "Received POST to AtomAPIServlet" );
 
+       
         try {
             final String blogid = getPageName( request );
             final Page page = m_engine.getManager( PageManager.class ).getPage( blogid );
@@ -115,7 +118,14 @@ public class AtomAPIServlet extends HttpServlet {
                 throw new ServletException( "Page " + blogid + " does not exist, cannot add blog post." );
             }
 
-            // FIXME: Do authentication here
+            final Context postContext = Wiki.context().create(m_engine, request, page);
+            if (!m_engine.getManager(AuthorizationManager.class)
+                    .checkPermission(postContext.getWikiSession(),
+                            PermissionFactory.getPagePermission(page, "edit"))) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                        "You do not have permission to add a blog entry to this page.");
+                return;
+            }
             SyndFeed entry = new SyndFeedInput().build(new InputStreamReader(request.getInputStream() ));
             
 
@@ -140,6 +150,8 @@ public class AtomAPIServlet extends HttpServlet {
                 .append( content );
             LOG.debug( "Writing entry: " + text );
             m_engine.getManager( PageManager.class ).saveText( context, text.toString() );
+            //response.setStatus(200);
+            //response.getWriter().write("OK");
         } catch( final IOException e ) {
             LOG.error("I/O exception",e);
             throw new ServletException("Could not get body of request");
@@ -183,7 +195,9 @@ public class AtomAPIServlet extends HttpServlet {
             }
             response.getWriter().flush();
         } catch( final Exception e ) {
-            LOG.error( "Unable to generate response", e );
+            LOG.error( "Unable to generate response " + e.getMessage() );
+            LOG.debug( "Unable to generate response " + e.getMessage(), e);
+            
             throw new ServletException( "Internal problem - whack Janne on the head to get a better error report");
         }
     }
