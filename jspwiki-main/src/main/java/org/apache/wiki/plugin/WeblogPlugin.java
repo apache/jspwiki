@@ -32,6 +32,7 @@ import org.apache.wiki.api.plugin.PluginElement;
 import org.apache.wiki.api.providers.WikiProvider;
 import org.apache.wiki.auth.AuthorizationManager;
 import org.apache.wiki.auth.permissions.PagePermission;
+import org.apache.wiki.auth.permissions.PermissionFactory;
 import org.apache.wiki.pages.PageManager;
 import org.apache.wiki.preferences.Preferences;
 import org.apache.wiki.preferences.Preferences.TimeFormat;
@@ -356,7 +357,7 @@ public class WeblogPlugin implements Plugin, ParserStagePlugin {
         final String commentPageName = TextUtil.replaceString( entry.getName(), "blogentry", "comments" );
 
         if( hasComments ) {
-            final int numComments = guessNumberOfComments( engine, commentPageName );
+            final int numComments = guessNumberOfComments( entryCtx, commentPageName );
 
             //
             //  We add the number of comments to the URL so that the user's browsers would realize that the page has changed.
@@ -374,8 +375,15 @@ public class WeblogPlugin implements Plugin, ParserStagePlugin {
         buffer.append("</div>\n");
     }
 
-    private int guessNumberOfComments( final Engine engine, final String commentpage ) {
-        final String pagedata = engine.getManager( PageManager.class ).getPureText( commentpage, WikiProvider.LATEST_VERSION );
+    private int guessNumberOfComments( final Context context, final String commentpage ) {
+        final Engine engine = context.getEngine();
+        final PageManager pageManager = engine.getManager( PageManager.class );
+        final Page page = pageManager.getPage( commentpage );
+        if( page == null || !engine.getManager( AuthorizationManager.class )
+                .checkPermission( context.getWikiSession(), PermissionFactory.getPagePermission( page, PagePermission.VIEW_ACTION ) ) ) {
+            return 0;
+        }
+        final String pagedata = pageManager.getPureText( commentpage, WikiProvider.LATEST_VERSION );
         if( pagedata == null || pagedata.trim().isEmpty() ) {
             return 0;
         }

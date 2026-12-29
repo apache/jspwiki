@@ -19,13 +19,20 @@
 package org.apache.wiki.plugin;
 
 import org.apache.wiki.api.core.Context;
+import org.apache.wiki.api.core.Engine;
+import org.apache.wiki.api.core.Page;
 import org.apache.wiki.api.exceptions.PluginException;
 import org.apache.wiki.api.plugin.Plugin;
+import org.apache.wiki.api.spi.Wiki;
+import org.apache.wiki.auth.AuthorizationManager;
+import org.apache.wiki.auth.permissions.PagePermission;
+import org.apache.wiki.auth.permissions.PermissionFactory;
 import org.apache.wiki.pages.PageLock;
 import org.apache.wiki.pages.PageManager;
 import org.apache.wiki.preferences.Preferences;
 import org.apache.wiki.util.TextUtil;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
@@ -45,8 +52,19 @@ public class ListLocksPlugin implements Plugin {
     @Override
     public String execute( final Context context, final Map< String, String > params ) throws PluginException {
     	final StringBuilder result = new StringBuilder();
-        final PageManager mgr = context.getEngine().getManager( PageManager.class );
-        final List< PageLock > locks = mgr.getActiveLocks();
+        final Engine engine = context.getEngine();
+        final PageManager mgr = engine.getManager( PageManager.class );
+        final AuthorizationManager authMgr = engine.getManager( AuthorizationManager.class );
+        final List< PageLock > locks = new ArrayList<>();
+        for( final PageLock lock : mgr.getActiveLocks() ) {
+            Page page = mgr.getPage( lock.getPage() );
+            if( page == null ) {
+                page = Wiki.contents().page( engine, lock.getPage() );
+            }
+            if( authMgr.checkPermission( context.getWikiSession(), PermissionFactory.getPagePermission( page, PagePermission.VIEW_ACTION ) ) ) {
+                locks.add( lock );
+            }
+        }
         final ResourceBundle rb = Preferences.getBundle( context, Plugin.CORE_PLUGINS_RESOURCEBUNDLE );
         result.append("<table class=\"wikitable\">\n");
         result.append("<tr>\n");
