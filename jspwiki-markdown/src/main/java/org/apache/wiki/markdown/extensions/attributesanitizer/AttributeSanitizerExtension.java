@@ -26,6 +26,7 @@ import com.vladsch.flexmark.html.renderer.LinkResolverContext;
 import com.vladsch.flexmark.util.ast.Node;
 import com.vladsch.flexmark.util.data.MutableDataHolder;
 import com.vladsch.flexmark.util.html.MutableAttributes;
+import org.apache.commons.text.StringEscapeUtils;
 
 import java.util.ArrayList;
 import java.util.Locale;
@@ -49,7 +50,7 @@ import java.util.Set;
  */
 public class AttributeSanitizerExtension implements HtmlRenderer.HtmlRendererExtension {
 
-    private static Boolean escapeHtml = true;
+    private boolean escapeHtml = true;
     /**
      * Attributes whose value is a URL, and must therefore not carry a
      * script-capable scheme.
@@ -69,10 +70,8 @@ public class AttributeSanitizerExtension implements HtmlRenderer.HtmlRendererExt
      */
     @Override
     public void rendererOptions(final MutableDataHolder options) {
-        escapeHtml = HtmlRenderer.ESCAPE_HTML.get(options);
-        if (escapeHtml==null) {
-            escapeHtml = true;
-        }
+        final Boolean value = HtmlRenderer.ESCAPE_HTML.get(options);
+        escapeHtml = value == null || value;
     }
 
     /**
@@ -84,7 +83,7 @@ public class AttributeSanitizerExtension implements HtmlRenderer.HtmlRendererExt
 
             @Override
             public AttributeProvider apply(final LinkResolverContext context) {
-                return AttributeSanitizerExtension::sanitize;
+                return AttributeSanitizerExtension.this::sanitize;
             }
 
         });
@@ -99,7 +98,7 @@ public class AttributeSanitizerExtension implements HtmlRenderer.HtmlRendererExt
      * @param part the attributable part of the node
      * @param attributes the final attribute set of the node, mutated in place
      */
-    static void sanitize(final Node node, final AttributablePart part, final MutableAttributes attributes) {
+    void sanitize(final Node node, final AttributablePart part, final MutableAttributes attributes) {
         if (!escapeHtml) {
             return;
         }
@@ -117,8 +116,11 @@ public class AttributeSanitizerExtension implements HtmlRenderer.HtmlRendererExt
         if (value == null) {
             return false;
         }
+        // the browser resolves HTML character references (e.g. "&#x6a;avascript:") before it looks at the
+        // resulting scheme, so the check must be done on the decoded value, the same way a browser sees it
+        final String decoded = StringEscapeUtils.unescapeHtml4(value);
         // browsers ignore ASCII control characters and whitespace when parsing URL schemes, so strip them first
-        final String url = value.toLowerCase(Locale.ENGLISH).replaceAll("[\\x00-\\x20]", "");
+        final String url = decoded.toLowerCase(Locale.ENGLISH).replaceAll("[\\x00-\\x20]", "");
         return url.startsWith("javascript:") || url.startsWith("vbscript:") || url.startsWith("data:");
     }
 

@@ -70,6 +70,13 @@ public class AttributeSanitizerTest {
     }
 
     @Test
+    public void testHtmlEntityEncodedJavascriptHrefIsStripped() throws Exception {
+        // "&#x6a;avascript:" decodes to "javascript:" once a browser resolves the character reference
+        final String html = translate( "[link](x){href=&#x6a;avascript:alert(1)}" );
+        Assertions.assertFalse( html.contains( "6a;avascript" ), html );
+    }
+
+    @Test
     public void testBenignAttributesSurvive() throws Exception {
         final String html = translate( "Text{#anchor .highlight}" );
         Assertions.assertTrue( html.contains( "anchor" ), html );
