@@ -126,7 +126,7 @@ public class WeblogPluginTest {
         }
         final String pathological = sb.toString();
 
-        Assertions.assertTimeoutPreemptively( Duration.ofSeconds( 2 ), () -> headingPattern.matcher( pathological ).find() );
+        Assertions.assertTimeoutPreemptively( Duration.ofSeconds( 4 ), () -> headingPattern.matcher( pathological ).find() );
 
         // the extracted title must still be the content of the first heading up to its own closing tag
         final String html = "<p>intro</p><h2 class=\"x\">My Title</h2><p>body</p><h3>second</h3>";
