@@ -381,6 +381,15 @@ public class DefaultUserManager implements UserManager {
             }
         } catch( final NoSuchPrincipalException e ) { /* It's clean */ }
 
+        // It's illegal to use as a wiki name (full name with whitespace stripped) someone else's wiki name
+        try {
+            otherProfile = getUserDatabase().findByWikiName( profile.getWikiName() );
+            if( otherProfile != null && !profile.equals( otherProfile ) && !loginName.equals( otherProfile.getLoginName() ) ) {
+                final Object[] args = { loginName };
+                session.addMessage( SESSION_MESSAGES, MessageFormat.format( rb.getString( "security.error.illegalloginname" ), args ) );
+            }
+        } catch( final NoSuchPrincipalException e ) { /* It's clean */ }
+
         // It's illegal to use multiple accounts with the same email
         try {
             otherProfile = getUserDatabase().findByEmail( email );

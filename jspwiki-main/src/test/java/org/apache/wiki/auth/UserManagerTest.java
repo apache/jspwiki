@@ -445,4 +445,41 @@ public class UserManagerTest {
         Assertions.assertEquals( oldUserCount, m_db.getWikiNames().length );
     }
 
+    @Test
+    public void testValidateProfileRejectsWikiNameCollision() throws Exception {
+        final int oldUserCount = m_db.getWikiNames().length;
+
+        // Register the first account normally
+        final Context victimContext = Wiki.context().create( m_engine, m_engine.newHttpRequest(), "" );
+        final long now = System.currentTimeMillis();
+        final String victimLogin = "WikiNameVictim" + now;
+        final String victimFullname = "AliceOwner" + now;
+        final UserProfile victim = m_db.newProfile();
+        victim.setEmail( "wikinamevictim" + now + "@mailinator.com" );
+        victim.setLoginName( victimLogin );
+        victim.setFullname( victimFullname );
+        victim.setPassword( "password" );
+        m_mgr.setUserProfile( victimContext, victim );
+
+        // An unrelated visitor registers with whitespace inserted into the same full name: the derived wiki
+        // name ("AliceOwner...", whitespace stripped) collides with the victim's, even though the full name,
+        // login name and email are all different.
+        final net.sourceforge.stripes.mock.MockHttpServletRequest attackerRequest = m_engine.newHttpRequest();
+        attackerRequest.getParameterMap().put( "password2", new String[]{ "password" } );
+        final Context attackerContext = Wiki.context().create( m_engine, attackerRequest, "" );
+        final Session attackerSession = attackerContext.getWikiSession();
+        final UserProfile attacker = m_db.newProfile();
+        attacker.setEmail( "wikinameattacker" + now + "@mailinator.com" );
+        attacker.setLoginName( "WikiNameAttacker" + now );
+        attacker.setFullname( "Alice Owner" + now );
+        attacker.setPassword( "password" );
+
+        m_mgr.validateProfile( attackerContext, attacker );
+        Assertions.assertTrue( attackerSession.getMessages( "profile" ).length > 0,
+                "A full name whose wiki name collides with an existing account's wiki name must be rejected" );
+
+        m_db.deleteByLoginName( victimLogin );
+        Assertions.assertEquals( oldUserCount, m_db.getWikiNames().length );
+    }
+
 }
