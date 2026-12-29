@@ -1757,6 +1757,37 @@ class JSPWikiMarkupParserTest {
     }
 
     @Test
+    void testDivStyleMultipleParagraphs() throws Exception {
+        final String src = "%%quote\npar one\n\npar two\n%%\n";
+        Assertions.assertEquals( "<div class=\"quote\"><p>\npar one\n</p><p>par two\n</p></div>\n", translate( src ) );
+    }
+
+    @Test
+    void testDivStyleNestedMultipleParagraphs() throws Exception {
+        final String src = "%%quote\nouter one\n\nouter two\n\n%%information\ninner one\n\ninner two\n%%\n%%\n";
+        Assertions.assertEquals( "<div class=\"quote\"><p>\nouter one\n</p><p>outer two\n</p>\n<div class=\"information\"><p>\ninner one\n</p><p>inner two\n</p></div>\n</div>\n", translate( src ) );
+    }
+
+    /** https://issues.apache.org/jira/browse/JSPWIKI-930 */
+    @Test
+    void testDivStyleInformationMultipleParagraphs() throws Exception {
+        final String src = "%%information\npar one\n\npar two\n%%\n";
+        Assertions.assertEquals( "<div class=\"information\"><p>\npar one\n</p><p>par two\n</p></div>\n", translate( src ) );
+    }
+
+    @Test
+    void testDivStyleStartingWithInlineMarkup() throws Exception {
+        final String src = "%%quote\n__bold__ text\n\npar two\n%%\n";
+        Assertions.assertEquals( "<div class=\"quote\"><p>\n<b>bold</b> text\n</p><p>par two\n</p></div>\n", translate( src ) );
+    }
+
+    @Test
+    void testDivStyleStartingWithList() throws Exception {
+        final String src = "%%quote\n* item\n\npar two\n%%\n";
+        Assertions.assertEquals( "<div class=\"quote\"><ul><li>item\n</li></ul><p>par two\n</p></div>\n", translate( src ) );
+    }
+
+    @Test
     void testSpanStyle1() throws Exception {
         final String src = "%%foo test%%\n";
         Assertions.assertEquals( "<span class=\"foo\">test</span>\n", translate( src ) );

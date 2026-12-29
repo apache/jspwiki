@@ -20,6 +20,7 @@
 <%@ page import="org.apache.wiki.i18n.InternationalizationManager" %>
 <%@ page import="org.apache.logging.log4j.Logger" %>
 <%@ page import="org.apache.logging.log4j.LogManager" %>
+<%@ page import="java.text.MessageFormat" %>
 <%@ page import="java.util.*" %>
 <%@ page import="org.apache.wiki.api.core.*" %>
 <%@ page import="org.apache.wiki.api.exceptions.RedirectException" %>
@@ -27,6 +28,7 @@
 <%@ page import="org.apache.wiki.api.spi.Wiki" %>
 <%@ page import="org.apache.wiki.auth.AuthorizationManager" %>
 <%@ page import="org.apache.wiki.auth.UserManager" %>
+<%@ page import="org.apache.wiki.auth.permissions.WikiPermission" %>
 <%@ page import="org.apache.wiki.http.filter.CsrfProtectionFilter" %>
 <%@ page import="org.apache.wiki.util.HttpUtil" %>
 <%@ page import="org.apache.wiki.filters.SpamFilter" %>
@@ -69,6 +71,21 @@
         return;
     }
     String pagereq = wikiContext.getName();
+
+    // The target Command was built against a non-persisted stub page when the page does not exist yet, so the
+    // "edit" PagePermission check above does not tell new pages apart from existing ones. Creating a brand new
+    // page additionally requires the "createPages" WikiPermission (JSPWIKI-626).
+    if( !wiki.getManager( PageManager.class ).pageExists( pagereq )
+            && !wiki.getManager( AuthorizationManager.class ).checkPermission( wikiContext.getWikiSession(), WikiPermission.CREATE_PAGES ) ) {
+        ResourceBundle rb = Preferences.getBundle( wikiContext, InternationalizationManager.CORE_BUNDLE );
+        if( wikiContext.getWikiSession().isAuthenticated() ) {
+            wikiContext.getWikiSession().addMessage( MessageFormat.format( rb.getString( "security.error.noaccess.logged" ), pagereq ) );
+        } else {
+            wikiContext.getWikiSession().addMessage( MessageFormat.format( rb.getString( "security.error.noaccess" ), pagereq ) );
+        }
+        response.sendRedirect( wiki.getURL( ContextEnum.WIKI_LOGIN.getRequestContext(), pagereq, null ) );
+        return;
+    }
 
     Session wikiSession = wikiContext.getWikiSession();
     String user = wikiSession.getUserPrincipal().getName();

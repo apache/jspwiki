@@ -41,6 +41,7 @@ import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.apache.wiki.util.TimeLimitedRegex;
 
 /**
  *  A Plugin that creates an index of pages according to a certain pattern.
@@ -148,7 +149,9 @@ public class IndexPlugin extends AbstractReferralPlugin implements Plugin {
         final Pattern excludePtrn = exclude != null ? Pattern.compile( exclude ) : Pattern.compile("\\p{Cntrl}"); // there are no control characters in page names
         final List< String > result;
         final Set< String > pages = context.getEngine().getManager( ReferenceManager.class ).findCreated();
-        result = pages.stream().filter(pageName -> !excludePtrn.matcher(pageName).matches()).filter(pageName -> includePtrn.matcher(pageName).matches()).filter(pageName -> mayView(context, pageName)).collect(Collectors.toList());
+        // author-controlled patterns matched against every page name: time-box each match so a
+        // pathological regexp can't pin the rendering thread (see TimeLimitedRegex)
+        result = pages.stream().filter(pageName -> !TimeLimitedRegex.matches(pageName, excludePtrn)).filter(pageName -> TimeLimitedRegex.matches(pageName, includePtrn)).filter(pageName -> mayView(context, pageName)).collect(Collectors.toList());
         return result;
     }
 

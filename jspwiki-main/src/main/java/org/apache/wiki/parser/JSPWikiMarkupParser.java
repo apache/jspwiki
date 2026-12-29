@@ -1472,7 +1472,14 @@ public class JSPWikiMarkupParser extends MarkupParser {
                     } else if( isSpan ) {
                         el = popElement( "span" );
                     } else {
+                        Element div = m_currentElement;
+                        while( div != null && !"div".equals( div.getName() ) ) {
+                            div = div.getParentElement();
+                        }
                         el = popElement( "div" );
+                        if( div != null ) {
+                            paragraphify( div );
+                        }
                     }
                 } catch( final EmptyStackException e ) {
                     LOG.debug( "Page '" + m_context.getName() + "' closes a %%-block that has not been opened." );
@@ -1885,16 +1892,16 @@ public class JSPWikiMarkupParser extends MarkupParser {
     }
 
     /**
-     *  Checks out that the first paragraph is correctly installed.
+     *  Checks out that the first paragraph of the given element is correctly installed, be it the document root or a %%-div.
      *
-     *  @param rootElement element to be checked.
+     *  @param element element to be checked.
      */
-    private void paragraphify( final Element rootElement) {
+    private void paragraphify( final Element element ) {
         //  Add the paragraph tag to the first paragraph
-        final List< Content > kids = rootElement.getContent();
-        if( rootElement.getChild( "p" ) != null ) {
+        final List< Content > kids = element.getContent();
+        if( element.getChild( "p" ) != null ) {
             final ArrayList<Content> ls = new ArrayList<>();
-            int idxOfFirstContent = 0;
+            int idxOfFirstContent = -1;
             int count = 0;
 
             for( final Iterator< Content > i = kids.iterator(); i.hasNext(); count++ ) {
@@ -1908,7 +1915,7 @@ public class JSPWikiMarkupParser extends MarkupParser {
 
                 if( !( c instanceof ProcessingInstruction ) ) {
                     ls.add( c );
-                    if( idxOfFirstContent == 0 ) {
+                    if( idxOfFirstContent == -1 ) {
                         idxOfFirstContent = count;
                     }
                 }
@@ -1924,7 +1931,7 @@ public class JSPWikiMarkupParser extends MarkupParser {
 
                 // Make sure there are no empty <p/> tags added.
                 if( !newel.getTextTrim().isEmpty() || !newel.getChildren().isEmpty() ) {
-                    rootElement.addContent( idxOfFirstContent, newel );
+                    element.addContent( idxOfFirstContent, newel );
                 }
             }
         }

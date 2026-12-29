@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.log4j.Logger;
+import org.apache.wiki.util.TimeLimitedRegex;
 
 /**
  * <p>Translates Creole markp to JSPWiki markup. Simple translator uses regular expressions.
@@ -413,12 +414,12 @@ public class CreoleToJSPWikiTranslator
     private String replaceImageArea(final Properties wikiProps, final String content, final String markupRegex, final String replaceContent, final int groupPos,
                                     final String imagePlugin)
     {
-        final Matcher matcher = Pattern.compile(markupRegex, Pattern.MULTILINE | Pattern.DOTALL).matcher(content);
+        final Matcher matcher = TimeLimitedRegex.matcher(Pattern.compile(markupRegex, Pattern.MULTILINE | Pattern.DOTALL), content);
         String contentCopy = content;
 
         final ArrayList< String[] > plProperties = readPlaceholderProperties(wikiProps);
 
-        while (matcher.find())
+        while (TimeLimitedRegex.find(matcher))
         {
             String protectedMarkup = matcher.group(0);
             final String paramsField = matcher.group(groupPos);
@@ -471,10 +472,10 @@ public class CreoleToJSPWikiTranslator
 
     private String replaceArea(final String content, final String markupRegex, final String replaceSource, final String replaceTarget)
     {
-        final Matcher matcher = Pattern.compile(markupRegex, Pattern.MULTILINE | Pattern.DOTALL).matcher(content);
+        final Matcher matcher = TimeLimitedRegex.matcher(Pattern.compile(markupRegex, Pattern.MULTILINE | Pattern.DOTALL), content);
         String contentCopy = content;
 
-        while (matcher.find())
+        while (TimeLimitedRegex.find(matcher))
         {
             String protectedMarkup = matcher.group(0);
             final String temp = protectedMarkup;
@@ -493,9 +494,12 @@ public class CreoleToJSPWikiTranslator
      */
     private String protectMarkup(final String content, final String markupRegex, final String replaceSource, final String replaceTarget)
     {
-        final Matcher matcher = Pattern.compile(markupRegex, Pattern.MULTILINE | Pattern.DOTALL).matcher(content);
+        // markupRegex is one of this class's own constants, but several of them apply a lazy
+        // dot-star between two literal delimiters (e.g. "{{{" ... "}}}"); on page content with
+        // many unterminated openings that backtracks quadratically, so the whole scan is time-boxed
+        final Matcher matcher = TimeLimitedRegex.matcher(Pattern.compile(markupRegex, Pattern.MULTILINE | Pattern.DOTALL), content);
         final StringBuffer result = new StringBuffer();
-        while (matcher.find())
+        while (TimeLimitedRegex.find(matcher))
         {
             String protectedMarkup = matcher.group();
             protectedMarkup = protectedMarkup.replaceAll(replaceSource, replaceTarget);
@@ -529,10 +533,11 @@ public class CreoleToJSPWikiTranslator
 
     private String translateElement(final String content, final String fromMarkup, final String toMarkup)
     {
-        final Matcher matcher = Pattern.compile(fromMarkup, Pattern.MULTILINE).matcher(content);
+        // same rationale as protectMarkup(String, String, String, String): time-box the scan
+        final Matcher matcher = TimeLimitedRegex.matcher(Pattern.compile(fromMarkup, Pattern.MULTILINE), content);
         final StringBuffer result = new StringBuffer();
 
-        while (matcher.find())
+        while (TimeLimitedRegex.find(matcher))
         {
             matcher.appendReplacement(result, toMarkup);
         }
