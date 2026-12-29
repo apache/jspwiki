@@ -26,6 +26,8 @@ import org.apache.wiki.api.core.Page;
 import org.apache.wiki.api.exceptions.ProviderException;
 import org.apache.wiki.api.exceptions.WikiException;
 import org.apache.wiki.api.spi.Wiki;
+import org.apache.wiki.auth.AuthorizationManager;
+import org.apache.wiki.auth.permissions.PermissionFactory;
 import org.apache.wiki.pages.PageManager;
 import org.apache.wiki.plugin.WeblogEntryPlugin;
 import org.apache.wiki.plugin.WeblogPlugin;
@@ -110,7 +112,13 @@ public class AtomAPIServlet extends HttpServlet {
                 throw new ServletException( "Page " + blogid + " does not exist, cannot add blog post." );
             }
 
-            // FIXME: Do authentication here
+            final Context postContext = Wiki.context().create( m_engine, request, page );
+            if( !m_engine.getManager( AuthorizationManager.class ).checkPermission( postContext.getWikiSession(),
+                    PermissionFactory.getPagePermission( page, "edit" ) ) ) {
+                response.sendError( HttpServletResponse.SC_FORBIDDEN, "You do not have permission to add a blog entry to this page." );
+                return;
+            }
+
             final Entry entry = Sandler.unmarshallEntry( request.getInputStream() );
 
             //  Fetch the obligatory parts of the content.
