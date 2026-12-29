@@ -92,6 +92,16 @@ public class ViewWikiPage implements HaddockPage {
     }
 
     /**
+     * Returns the URL of the View Page Source link, at the More tab.
+     *
+     * @return the URL of the View Page Source link.
+     */
+    public String viewPageSourceUrl() {
+        hoverMoreArea();
+        return Selenide.$( By.linkText( "View Page Source" ) ).getAttribute( "href" );
+    }
+
+    /**
      * Hover's the user's icon, so the login area gets visible.
      *
      * @return {@link ViewWikiPage} instance, to allow chaining of actions.

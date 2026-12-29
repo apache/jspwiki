@@ -21,6 +21,7 @@ package org.apache.wiki.pages;
 import com.codeborne.selenide.Selenide;
 import com.codeborne.selenide.WebDriverRunner;
 import org.apache.wiki.its.environment.Env;
+import org.openqa.selenium.Cookie;
 
 import java.io.File;
 import java.io.IOException;
@@ -73,6 +74,17 @@ public interface Page {
      */
     default String url() {
         return WebDriverRunner.url();
+    }
+
+    /**
+     * returns the value of a browser cookie.
+     *
+     * @param name cookie name.
+     * @return the value of the cookie, or {@code null} if the browser does not have it.
+     */
+    default String cookie( final String name ) {
+        final Cookie cookie = WebDriverRunner.getWebDriver().manage().getCookieNamed( name );
+        return cookie != null ? cookie.getValue() : null;
     }
     
     /**

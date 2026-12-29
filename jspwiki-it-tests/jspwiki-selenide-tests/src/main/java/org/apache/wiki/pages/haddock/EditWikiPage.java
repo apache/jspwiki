@@ -44,6 +44,15 @@ public class EditWikiPage implements HaddockPage {
     }
 
     /**
+     * Returns the wiki markup the page has when the editor is opened.
+     *
+     * @return the wiki markup of the page.
+     */
+    public String text() {
+        return Selenide.$( By.id( "editorarea" ) ).getValue();
+    }
+
+    /**
      * Press the cancel button and disacrd page Edit.
      *
      * @return {@link ViewWikiPage} instance, to allow chaining of actions.
