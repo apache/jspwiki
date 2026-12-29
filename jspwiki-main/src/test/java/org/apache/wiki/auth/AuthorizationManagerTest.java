@@ -741,4 +741,48 @@ public class AuthorizationManagerTest
         Assertions.assertFalse( m_auth.checkStaticPermission( s, WikiPermission.CREATE_GROUPS ), "Admin groups" );
     }
 
+    /**
+     * A page permission granted without an ACL is allowed on a page that does not exist yet, because there is no
+     * page (and therefore no Acl) to check against. Creating that page is a separate privilege, governed by
+     * WikiPermission "createPages", which policy "jspwiki-testUserPolicy.policy" does not grant to Bob.
+     */
+    @Test
+    public void testEditPermissionOnNonexistentPageIsIndependentOfCreatePages() throws Exception
+    {
+        final Properties props = TestEngine.getTestProperties();
+        props.put( AuthorizationManager.POLICY, "jspwiki-testUserPolicy.policy" );
+        m_engine = new TestEngine( props );
+        m_auth = m_engine.getManager( AuthorizationManager.class );
+
+        final String pageName = "JIRA626NonexistentPage";
+        Assertions.assertFalse( m_engine.getManager( PageManager.class ).pageExists( pageName ), "page should not exist" );
+
+        final Session session = WikiSessionTest.authenticatedSession( m_engine, Users.BOB, Users.BOB_PASS );
+        final Permission edit = PermissionFactory.getPagePermission( "*:" + pageName, "edit" );
+        final Permission createPages = new WikiPermission( "*", WikiPermission.CREATE_PAGES_ACTION );
+
+        Assertions.assertTrue( m_auth.checkPermission( session, edit ), "Bob edit on nonexistent page" );
+        Assertions.assertFalse( m_auth.checkPermission( session, createPages ), "Bob createPages" );
+    }
+
+    /**
+     * PageManager#wikiPageExists(Page) also returns true for an attachment, unlike #pageExists(String), so
+     * Edit.jsp/Comment.jsp must use pageExists(String) when deciding whether createPages applies: a page name
+     * that collides with an existing attachment's name must not be treated as an existing page.
+     */
+    @Test
+    public void testPageExistsDoesNotTreatAnAttachmentNameAsAnExistingPage() throws Exception
+    {
+        final String pageName = "JIRA626Probe";
+        final String attachmentName = "a.txt";
+        final String combinedName = pageName + "/" + attachmentName;
+
+        m_engine.saveText( pageName, "content" );
+        m_engine.addAttachment( pageName, attachmentName, "data".getBytes() );
+
+        final PageManager pm = m_engine.getManager( PageManager.class );
+        Assertions.assertTrue( pm.wikiPageExists( combinedName ), "attachment is a wikiPage" );
+        Assertions.assertFalse( pm.pageExists( combinedName ), "attachment must not count as an existing page" );
+    }
+
 }

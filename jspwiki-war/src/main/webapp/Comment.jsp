@@ -30,6 +30,7 @@
 <%@ page import="org.apache.wiki.auth.AuthorizationManager" %>
 <%@ page import="org.apache.wiki.auth.permissions.PagePermission" %>
 <%@ page import="org.apache.wiki.auth.permissions.PermissionFactory" %>
+<%@ page import="org.apache.wiki.auth.permissions.WikiPermission" %>
 <%@ page import="org.apache.wiki.http.filter.CsrfProtectionFilter" %>
 <%@ page import="org.apache.wiki.auth.login.CookieAssertionLoginModule" %>
 <%@ page import="org.apache.wiki.filters.SpamFilter" %>
@@ -81,6 +82,14 @@
     if( !wiki.getManager( AuthorizationManager.class ).hasAccess( wikiContext, response ) ) return;
     if( wikiContext.getCommand().getTarget() == null ) {
         response.sendRedirect( wikiContext.getURL( wikiContext.getRequestContext(), wikiContext.getName() ) );
+        return;
+    }
+
+    // "comment" is also granted on a page that doesn't exist yet, so creating a new page needs createPages as well.
+    if( !wiki.getManager( PageManager.class ).pageExists( wikiContext.getName() )
+            && !wiki.getManager( AuthorizationManager.class ).checkPermission( wikiContext.getWikiSession(),
+                    new WikiPermission( wikiContext.getPage().getWiki(), WikiPermission.CREATE_PAGES_ACTION ) ) ) {
+        response.sendRedirect( wiki.getURL( ContextEnum.WIKI_LOGIN.getRequestContext(), wikiContext.getName(), null ) );
         return;
     }
     String pagereq = wikiContext.getName();
