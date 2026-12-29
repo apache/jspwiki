@@ -119,8 +119,10 @@ public class WeblogPlugin implements Plugin, ParserStagePlugin {
     public static final String  ATTR_ISWEBLOG      = "weblogplugin.isweblog";
 
     static {
-        // This is a pretty ugly, brute-force regex. But it will do for now...
-        HEADINGPATTERN = Pattern.compile("(<h[1-4][^>]*>)(.*)(</h[1-4]>)", Pattern.CASE_INSENSITIVE);
+        // Bound the tag-attribute scan and exclude a nested opening/closing heading tag from the
+        // title group, so a page whose rendered HTML has an unterminated "<h#" can't force a
+        // linear rescan of the remaining content for every such occurrence.
+        HEADINGPATTERN = Pattern.compile("(<h[1-4][^>]{0,500}>)((?:(?!<h[1-4]|</h[1-4]>).)*?)(</h[1-4]>)", Pattern.CASE_INSENSITIVE);
     }
 
     /**

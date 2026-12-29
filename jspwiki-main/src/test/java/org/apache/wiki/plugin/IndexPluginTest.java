@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -116,6 +117,19 @@ class IndexPluginTest {
         sections( engine.getManager( PluginManager.class ).execute( context, INDEX ) ).forEach( listed::addAll );
 
         Assertions.assertTrue( listed.containsAll( List.of( "IdxMixed", "IDXMIXED", "idxMixed" ) ), listed.toString() );
+    }
+
+    /** A catastrophic "include" pattern matched against a long page name must not hang the render. */
+    @Test
+    void testCatastrophicIncludePatternIsTimeBoxed() throws Exception {
+        final String longName = "Idx" + "a".repeat( 60 ) + "Z";
+        engine.saveText( longName, "content" );
+
+        final String evilInclude = "{INSERT org.apache.wiki.plugin.IndexPlugin include='(a+)+$'}";
+        Assertions.assertTimeoutPreemptively( Duration.ofSeconds( 5 ),
+                () -> engine.getManager( PluginManager.class ).execute( context, evilInclude ) );
+
+        engine.deleteTestPage( longName );
     }
 
     private static boolean fileSystemIsCaseSensitive() throws IOException {
