@@ -18,7 +18,6 @@
  */
 package org.apache.wiki.plugin;
 
-import jakarta.servlet.http.HttpServletRequest;
 import org.apache.wiki.HttpMockFactory;
 import org.apache.wiki.TestEngine;
 import org.apache.wiki.api.core.Context;
@@ -37,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Map;
+import javax.servlet.http.HttpServletRequest;
 
 import static org.apache.wiki.TestEngine.with;
 
