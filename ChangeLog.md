@@ -41,6 +41,12 @@ under the License.
 * _3.0.3-git-1_
 * [JSPWIKI-929](https://issues.apache.org/jira/browse/JSPWIKI-929) Paragraphify a %%-div's own content when it is closed, not only the document root, so a %%quote or %%information block with more than one paragraph gets each one wrapped in a `<p>`; also fixes [JSPWIKI-930](https://issues.apache.org/jira/browse/JSPWIKI-930), which goes through the same code path
 
+** 2026-12-27 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-626](https://issues.apache.org/jira/browse/JSPWIKI-626) Edit.jsp now also checks the createPages WikiPermission when the requested page does not exist yet, instead of only the edit PagePermission
+* [JSPWIKI-626](https://issues.apache.org/jira/browse/JSPWIKI-626) Comment.jsp now also checks the createPages WikiPermission when the requested page does not exist yet, instead of only the comment PagePermission
+
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.3-git-1_
