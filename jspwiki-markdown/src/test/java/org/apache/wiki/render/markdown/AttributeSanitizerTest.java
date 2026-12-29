@@ -70,6 +70,24 @@ public class AttributeSanitizerTest {
     }
 
     @Test
+    public void testEntityEncodedSchemeHrefIsStripped() throws Exception {
+        final String[] inputs = {
+            "Click [link](https://example.org){href=\"&#x6a;avascript:void(0)\"} now",
+            "Click [link](https://example.org){href=\"&#106;avascript:void(0)\"} now",
+            "Click [link](https://example.org){href=\"javascript&#x3a;void(0)\"} now",
+            "Click [link](https://example.org){href=\"&#9;javascript:void(0)\"} now",
+            "Click [link](https://example.org){href=\"javascript&colon;void(0)\"} now",
+            "Click [link](https://example.org){href=\"&Tab;javascript:void(0)\"} now",
+            "Click [link](https://example.org){href=\"&#106avascript:void(0)\"} now",
+            "Click [link](https://example.org){href=\"&#x64;ata:text/html,test\"} now"
+        };
+        for ( final String src : inputs ) {
+            final String html = translate( src );
+            Assertions.assertFalse( html.contains( "href=" ), "Expected dangerous href to be stripped for: " + src + " -> " + html );
+        }
+    }
+
+    @Test
     public void testBenignAttributesSurvive() throws Exception {
         final String html = translate( "Text{#anchor .highlight}" );
         Assertions.assertTrue( html.contains( "anchor" ), html );

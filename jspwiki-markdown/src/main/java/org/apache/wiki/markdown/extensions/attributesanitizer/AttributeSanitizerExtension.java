@@ -26,10 +26,13 @@ import com.vladsch.flexmark.html.renderer.LinkResolverContext;
 import com.vladsch.flexmark.util.ast.Node;
 import com.vladsch.flexmark.util.data.MutableDataHolder;
 import com.vladsch.flexmark.util.html.MutableAttributes;
+import org.apache.commons.text.StringEscapeUtils;
 
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * {@link HtmlRenderer.HtmlRendererExtension} which strips dangerous
@@ -49,7 +52,11 @@ import java.util.Set;
  */
 public class AttributeSanitizerExtension implements HtmlRenderer.HtmlRendererExtension {
 
-    private static Boolean escapeHtml = true;
+    private static final Pattern NUMERIC_ENTITY = Pattern.compile("&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?");
+    private static final Pattern HTML5_COLON = Pattern.compile("(?i)&colon;");
+    private static final Pattern HTML5_WHITESPACE_ENTITY = Pattern.compile("(?i)&(?:tab|newline);");
+
+    private boolean escapeHtml = true;
     /**
      * Attributes whose value is a URL, and must therefore not carry a
      * script-capable scheme.
@@ -69,10 +76,8 @@ public class AttributeSanitizerExtension implements HtmlRenderer.HtmlRendererExt
      */
     @Override
     public void rendererOptions(final MutableDataHolder options) {
-        escapeHtml = HtmlRenderer.ESCAPE_HTML.get(options);
-        if (escapeHtml==null) {
-            escapeHtml = true;
-        }
+        final Boolean opt = HtmlRenderer.ESCAPE_HTML.get(options);
+        this.escapeHtml = opt == null || opt;
     }
 
     /**
@@ -84,7 +89,7 @@ public class AttributeSanitizerExtension implements HtmlRenderer.HtmlRendererExt
 
             @Override
             public AttributeProvider apply(final LinkResolverContext context) {
-                return AttributeSanitizerExtension::sanitize;
+                return AttributeSanitizerExtension.this::sanitize;
             }
 
         });
@@ -99,7 +104,7 @@ public class AttributeSanitizerExtension implements HtmlRenderer.HtmlRendererExt
      * @param part the attributable part of the node
      * @param attributes the final attribute set of the node, mutated in place
      */
-    static void sanitize(final Node node, final AttributablePart part, final MutableAttributes attributes) {
+    void sanitize(final Node node, final AttributablePart part, final MutableAttributes attributes) {
         if (!escapeHtml) {
             return;
         }
@@ -117,9 +122,35 @@ public class AttributeSanitizerExtension implements HtmlRenderer.HtmlRendererExt
         if (value == null) {
             return false;
         }
-        // browsers ignore ASCII control characters and whitespace when parsing URL schemes, so strip them first
-        final String url = value.toLowerCase(Locale.ENGLISH).replaceAll("[\\x00-\\x20]", "");
+        // Browsers decode HTML character references in attribute values and ignore ASCII
+        // control characters and whitespace when parsing URL schemes, so decode and strip first.
+        final String decoded = decodeHtmlEntities(value);
+        final String url = decoded.toLowerCase(Locale.ENGLISH).replaceAll("[\\x00-\\x20]", "");
         return url.startsWith("javascript:") || url.startsWith("vbscript:") || url.startsWith("data:");
+    }
+
+    private static String decodeHtmlEntities(final String value) {
+        final StringBuilder sb = new StringBuilder(value.length());
+        final Matcher m = NUMERIC_ENTITY.matcher(value);
+        while (m.find()) {
+            final String hex = m.group(1);
+            final String dec = m.group(2);
+            try {
+                final int cp = hex != null ? Integer.parseInt(hex, 16) : Integer.parseInt(dec, 10);
+                if (cp >= 0 && cp <= Character.MAX_CODE_POINT) {
+                    m.appendReplacement(sb, Matcher.quoteReplacement(new String(Character.toChars(cp))));
+                    continue;
+                }
+            } catch (final NumberFormatException ignored) {
+                // Fall through and preserve original token if numeric entity overflows int.
+            }
+            m.appendReplacement(sb, Matcher.quoteReplacement(m.group(0)));
+        }
+        m.appendTail(sb);
+        String out = StringEscapeUtils.unescapeHtml4(sb.toString());
+        out = HTML5_COLON.matcher(out).replaceAll(":");
+        out = HTML5_WHITESPACE_ENTITY.matcher(out).replaceAll("");
+        return out;
     }
 
 }
