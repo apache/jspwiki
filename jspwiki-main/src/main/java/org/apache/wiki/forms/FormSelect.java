@@ -30,6 +30,7 @@ import org.jdom2.Element;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.regex.Pattern;
 
 /**
  *  Creates a Form select field.
@@ -123,7 +124,8 @@ public class FormSelect extends FormElement {
             }
         }
 
-        final String[] options = inputValue.split( optionSeparator );
+        // the separator is a literal delimiter string, not a regexp, so quote it before splitting
+        final String[] options = inputValue.split( Pattern.quote( optionSeparator ) );
         int previouslySelected = -1;
         
         final Element[] optionElements = new Element[options.length];

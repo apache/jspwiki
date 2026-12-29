@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.stream.Collectors;
 
 /**
  *  This is a plugin for the administrator: It allows him to see in a single glance who is editing what.
@@ -58,7 +59,10 @@ public class ListLocksPlugin implements Plugin {
     public String execute( final Context context, final Map< String, String > params ) throws PluginException {
     	final StringBuilder result = new StringBuilder();
         final PageManager mgr = context.getEngine().getManager( PageManager.class );
-        final List< PageLock > locks = mgr.getActiveLocks();
+        // leave out the locks on pages the viewer may not view, same as every other plugin that lists pages
+        final List< PageLock > locks = mgr.getActiveLocks().stream()
+                .filter( lock -> AbstractReferralPlugin.mayView( context, lock.getPage() ) )
+                .collect( Collectors.toList() );
         final ResourceBundle rb = Preferences.getBundle( context, Plugin.CORE_PLUGINS_RESOURCEBUNDLE );
         result.append("<table class=\"wikitable\">\n");
         result.append("<tr>\n");

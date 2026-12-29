@@ -119,8 +119,10 @@ public class WeblogPlugin implements Plugin, ParserStagePlugin {
     public static final String  ATTR_ISWEBLOG      = "weblogplugin.isweblog";
 
     static {
-        // This is a pretty ugly, brute-force regex. But it will do for now...
-        HEADINGPATTERN = Pattern.compile("(<h[1-4][^>]*>)(.*)(</h[1-4]>)", Pattern.CASE_INSENSITIVE);
+        // Bound the tag-attribute scan and exclude a nested opening/closing heading tag from the
+        // title group, so a page whose rendered HTML has an unterminated "<h#" can't force a
+        // linear rescan of the remaining content for every such occurrence.
+        HEADINGPATTERN = Pattern.compile("(<h[1-4][^>]{0,500}>)((?:(?!<h[1-4]|</h[1-4]>).)*?)(</h[1-4]>)", Pattern.CASE_INSENSITIVE);
     }
 
     /**
@@ -375,7 +377,9 @@ public class WeblogPlugin implements Plugin, ParserStagePlugin {
         buffer.append( "<a href=\"" ).append( entryCtx.getURL( ContextEnum.PAGE_VIEW.getRequestContext(), entry.getName() ) ).append( "\">" ).append( rb.getString( "weblogentryplugin.permalink" ) ).append( "</a>" );
         final String commentPageName = TextUtil.replaceString( entry.getName(), "blogentry", "comments" );
 
-        if( hasComments ) {
+        // the comment page can carry a stricter ACL than the blog entry it belongs to, so its content
+        // (here, just the number of comments) must not be disclosed to a viewer who may not view it
+        if( hasComments && AbstractReferralPlugin.mayView( context, commentPageName ) ) {
             final int numComments = guessNumberOfComments( engine, commentPageName );
 
             //

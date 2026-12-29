@@ -190,4 +190,25 @@ class IfPluginTest {
         Assertions.assertEquals( expected, res );
     }
 
+    /**
+     * Checks that an ACL-protected page's existence cannot be probed through the exists parameter:
+     * a denied page must behave exactly as if it did not exist, whichever way exists is set.
+     *
+     * @throws WikiException test Assertions.failing.
+     */
+    @Test
+    void testIfPluginExistsAclProtectedPageNotLeaked() throws WikiException {
+        testEngine.saveText( "SecretPage", "[{ALLOW view Alice}]\nxyzzy" );
+
+        final String src = "[{IfPlugin page='SecretPage' exists='true'\n\nSecret page exists}]";
+        final String expected = "\n";
+
+        testEngine.saveText( "Test", src );
+        final Page page = testEngine.getManager( PageManager.class ).getPage( "Test", PageProvider.LATEST_VERSION );
+        final Context context = getJanneBasedWikiContextFor( page );
+
+        final String res = testEngine.getManager( RenderingManager.class ).getHTML( context, page );
+        Assertions.assertEquals( expected, res );
+    }
+
 }

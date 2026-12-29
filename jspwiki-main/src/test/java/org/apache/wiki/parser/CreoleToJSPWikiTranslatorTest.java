@@ -19,6 +19,7 @@
 package org.apache.wiki.parser;
 import java.io.FileInputStream;
 import java.text.SimpleDateFormat;
+import java.time.Duration;
 import java.util.Calendar;
 import java.util.Properties;
 
@@ -910,6 +911,25 @@ public class CreoleToJSPWikiTranslatorTest
 
         // even a very slow cpu should do this much faster
         Assertions.assertTrue( testDuration < 3000, "rendering takes too long" );
+    }
+
+    @Test
+    public void testUnterminatedPluginAndPreformattedDoNotBacktrackQuadratically()
+    {
+        // CREOLE_PLUGIN ("<<" ... ">>") and PREFORMATTED_PROTECTED ("{{{" ... "}}}") pair a
+        // lazy ".*?" between two distinct literal delimiters; many unterminated openings used
+        // to make matching the whole page quadratic. The scan must now be time-boxed instead.
+        final StringBuilder plugin = new StringBuilder();
+        for ( int i = 0; i < 200_000; i++ ) {
+            plugin.append( "<< x" );
+        }
+        Assertions.assertTimeoutPreemptively( Duration.ofSeconds( 5 ), () -> translate( plugin.toString() ) );
+
+        final StringBuilder preformatted = new StringBuilder();
+        for ( int i = 0; i < 200_000; i++ ) {
+            preformatted.append( "{{{ x" );
+        }
+        Assertions.assertTimeoutPreemptively( Duration.ofSeconds( 5 ), () -> translate( preformatted.toString() ) );
     }
 
     public String translate(final String src)

@@ -16,6 +16,11 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+** 2026-12-29
+
+* _3.0.4-git-2_
+* Bump com.rometools:rome from 2.1.0 to 2.2.0
+
 ** 2026-12-25 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.4-git-1_
@@ -35,6 +40,25 @@ under the License.
 * A failing custom tag (`PluginTag`, and any tag built on `WikiTagBase`) no longer repeats the underlying exception's own message on the page; the exception is still logged in full, the page just gets a generic notice.
 * Mark the assertion and user-preferences cookies Secure when the clearing request is HTTPS, matching how they were set, instead of always marking the clearing cookie Secure regardless of the connection
 * Add the Secure and HttpOnly attributes to the deprecated, request-less `CookieAssertionLoginModule.setUserCookie(HttpServletResponse, String)` overload
+
+** 2026-12-25 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-929](https://issues.apache.org/jira/browse/JSPWIKI-929) Paragraphify a %%-div's own content when it is closed, not only the document root, so a %%quote or %%information block with more than one paragraph gets each one wrapped in a `<p>`; also fixes [JSPWIKI-930](https://issues.apache.org/jira/browse/JSPWIKI-930), which goes through the same code path
+
+** 2026-12-27 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* [JSPWIKI-626](https://issues.apache.org/jira/browse/JSPWIKI-626) Edit.jsp now also checks the createPages WikiPermission when the requested page does not exist yet, instead of only the edit PagePermission
+* [JSPWIKI-626](https://issues.apache.org/jira/browse/JSPWIKI-626) Comment.jsp now also checks the createPages WikiPermission when the requested page does not exist yet, instead of only the comment PagePermission
+
+** 2026-12-27 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.3-git-1_
+* `IndexPlugin`: page names are now matched against the `include`/`exclude` parameters with the same time-boxed matching already used by `ReferredPagesPlugin` and `IfPlugin`, instead of a plain `Pattern.matcher().matches()` call.
+* `WeblogPlugin`: the pattern that pulls the first heading out of a rendered entry no longer rescans the whole entry from every opening heading tag when one is never closed.
+* `CreoleToJSPWikiTranslator`: the markup-scanning helpers now time-box their matching, so a page with an unterminated plugin or preformatted block can't stall the Creole-to-JSPWiki conversion.
+* `FormSelect`: the configured option separator is now split on literally, not as a regular expression.
 
 ** 2026-12-24 Arturo Bernal (abernal AT apache DOT org)**
 

@@ -58,4 +58,25 @@ public class ListLocksPluginTest {
         }
     }
 
+    @Test
+    public void testLockOnAPageTheViewerMayNotViewIsNotListed() throws Exception {
+        engine.saveText( "LockedSecretPage", "[{ALLOW view Admin}]\ntext" );
+        engine.saveText( "PublicPage", "text" );
+        final PageManager pageManager = engine.getManager( PageManager.class );
+        final PageLock lock = pageManager.lockPage( pageManager.getPage( "LockedSecretPage" ), "holder1" );
+        try {
+            // an anonymous visitor, who may not view LockedSecretPage, reads the list from another page
+            final Context context = Wiki.context().create( engine, pageManager.getPage( "PublicPage" ) );
+
+            final String html = new ListLocksPlugin().execute( context, Map.of() );
+
+            Assertions.assertFalse( html.contains( "LockedSecretPage" ), html );
+            Assertions.assertFalse( html.contains( "holder1" ), html );
+        } finally {
+            pageManager.unlockPage( lock );
+            engine.deleteTestPage( "LockedSecretPage" );
+            engine.deleteTestPage( "PublicPage" );
+        }
+    }
+
 }

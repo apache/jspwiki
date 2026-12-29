@@ -30,6 +30,7 @@
 <%@ page import="org.apache.wiki.auth.AuthorizationManager" %>
 <%@ page import="org.apache.wiki.auth.permissions.PagePermission" %>
 <%@ page import="org.apache.wiki.auth.permissions.PermissionFactory" %>
+<%@ page import="org.apache.wiki.auth.permissions.WikiPermission" %>
 <%@ page import="org.apache.wiki.http.filter.CsrfProtectionFilter" %>
 <%@ page import="org.apache.wiki.auth.login.CookieAssertionLoginModule" %>
 <%@ page import="org.apache.wiki.filters.SpamFilter" %>
@@ -84,6 +85,22 @@
         return;
     }
     String pagereq = wikiContext.getName();
+
+    // The target Command was built against a non-persisted stub page when the page does not exist yet, so the
+    // "comment" PagePermission check above does not tell new pages apart from existing ones. Creating a brand new
+    // page additionally requires the "createPages" WikiPermission (JSPWIKI-626).
+    if( !wiki.getManager( PageManager.class ).pageExists( pagereq )
+            && !wiki.getManager( AuthorizationManager.class ).checkPermission( wikiContext.getWikiSession(), WikiPermission.CREATE_PAGES ) ) {
+        ResourceBundle rb = Preferences.getBundle( wikiContext, InternationalizationManager.CORE_BUNDLE );
+        if( wikiContext.getWikiSession().isAuthenticated() ) {
+            wikiContext.getWikiSession().addMessage( MessageFormat.format( rb.getString( "security.error.noaccess.logged" ), pagereq ) );
+        } else {
+            wikiContext.getWikiSession().addMessage( MessageFormat.format( rb.getString( "security.error.noaccess" ), pagereq ) );
+        }
+        response.sendRedirect( wiki.getURL( ContextEnum.WIKI_LOGIN.getRequestContext(), pagereq, null ) );
+        return;
+    }
+
     Session wikiSession = wikiContext.getWikiSession();
     final ResourceBundle rb = ResourceBundle.getBundle( InternationalizationManager.CORE_BUNDLE, wikiSession.getLocale() );
     

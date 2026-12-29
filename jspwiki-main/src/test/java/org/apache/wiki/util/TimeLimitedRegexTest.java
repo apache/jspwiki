@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class TimeLimitedRegexTest {
@@ -41,6 +42,44 @@ public class TimeLimitedRegexTest {
         final String subject = "a".repeat(50_000) + "!";
         Assertions.assertTimeoutPreemptively(Duration.ofSeconds(3),
                 () -> Assertions.assertFalse(TimeLimitedRegex.matches(subject, evil, 1_000L)));
+    }
+
+    @Test
+    public void testMatcherFindBehavesLikeMatcherFind() {
+        final Pattern pattern = Pattern.compile("needle");
+        final Matcher matcher = TimeLimitedRegex.matcher(pattern, "needle haystack needle");
+        int count = 0;
+        while (TimeLimitedRegex.find(matcher)) {
+            count++;
+        }
+        Assertions.assertEquals(2, count);
+    }
+
+    @Test
+    public void testMatcherScanTimeoutIsCutOff() {
+        // many unterminated openings of a two-token delimiter pair backtrack quadratically with
+        // a naive ".*?" content group; the whole scan must still give up within its time budget
+        final Pattern evil = Pattern.compile("<<(.*?)>>", Pattern.DOTALL);
+        final String subject = "<< x".repeat(100_000);
+        Assertions.assertTimeoutPreemptively(Duration.ofSeconds(3), () -> {
+            final Matcher matcher = TimeLimitedRegex.matcher(evil, subject, 500L);
+            Assertions.assertFalse(TimeLimitedRegex.find(matcher));
+        });
+    }
+
+    @Test
+    public void testAppendTailAfterTimeoutDoesNotThrow() {
+        // a timed-out find() must leave the matcher usable for appendReplacement/appendTail,
+        // the way CreoleToJSPWikiTranslator drives it
+        final Pattern evil = Pattern.compile("<<(.*?)>>", Pattern.DOTALL);
+        final String subject = "<< x".repeat(100_000);
+        final Matcher matcher = TimeLimitedRegex.matcher(evil, subject, 500L);
+        final StringBuffer result = new StringBuffer();
+        while (TimeLimitedRegex.find(matcher)) {
+            matcher.appendReplacement(result, "");
+        }
+        Assertions.assertDoesNotThrow(() -> matcher.appendTail(result));
+        Assertions.assertEquals(subject, result.toString());
     }
 
 }

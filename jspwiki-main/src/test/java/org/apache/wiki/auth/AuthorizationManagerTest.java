@@ -675,6 +675,94 @@ public class AuthorizationManagerTest {
         Assertions.assertTrue( m_auth.checkStaticPermission( s, WikiPermission.CREATE_GROUPS ), "Admin groups" );
     }
 
+    /**
+     * JSPWIKI-626: the stub permission built for a page that does not exist yet only checks the "edit" PagePermission,
+     * so a policy that grants "edit" without the "createPages" WikiPermission must still let Edit.jsp tell the two apart.
+     */
+    @Test
+    public void testEditOnlyPolicyDoesNotImplyCreatePages( @TempDir final Path dir ) throws Exception {
+        final Path policy = dir.resolve( "edit-only.policy" );
+        Files.write( policy, ( "grant principal org.apache.wiki.auth.authorize.Role \"All\" {\n"
+                             + "    permission org.apache.wiki.auth.permissions.PagePermission \"*:*\", \"edit\";\n"
+                             + "};\n" ).getBytes( StandardCharsets.UTF_8 ) );
+        final Properties props = TestEngine.getTestProperties();
+        props.put( AuthorizationManager.POLICY, policy.toAbsolutePath().toString() );
+
+        final TestEngine engine = new TestEngine( props );
+        try {
+            final AuthorizationManager auth = engine.getManager( AuthorizationManager.class );
+            final Session session = WikiSessionTest.anonymousSession( engine );
+
+            // "BrandNewPage" does not exist, so this permission is checked against the non-persisted stub page;
+            // the policy grants it regardless of whether the page exists.
+            Assertions.assertTrue( auth.checkPermission( session, PermissionFactory.getPagePermission( "*:BrandNewPage", "edit" ) ),
+                                    "edit is granted even though the page does not exist" );
+            // createPages was never granted, so Edit.jsp must deny creating "BrandNewPage".
+            Assertions.assertFalse( auth.checkPermission( session, WikiPermission.CREATE_PAGES ), "createPages was not granted" );
+        } finally {
+            engine.stop();
+        }
+    }
+
+    /** With the shipped policy, "edit" and "createPages" are granted together, so editing an existing page is unaffected. */
+    @Test
+    public void testShippedPolicyGrantsCreatePagesAlongsideEdit() throws Exception {
+        m_engine.saveText( "TestExistingPage626", "Foo" );
+        try {
+            final Session session = WikiSessionTest.authenticatedSession( m_engine, Users.BOB, Users.BOB_PASS );
+            Assertions.assertTrue( m_engine.getManager( PageManager.class ).pageExists( "TestExistingPage626" ), "page exists" );
+            Assertions.assertTrue( m_auth.checkPermission( session, PermissionFactory.getPagePermission( "*:TestExistingPage626", "edit" ) ),
+                                    "edit is granted" );
+            Assertions.assertTrue( m_auth.checkPermission( session, WikiPermission.CREATE_PAGES ), "createPages is also granted" );
+        } finally {
+            m_engine.getManager( PageManager.class ).deletePage( "TestExistingPage626" );
+        }
+    }
+
+    /**
+     * JSPWIKI-626: the stub permission built for a page that does not exist yet only checks the "comment" PagePermission,
+     * so a policy that grants "comment" without the "createPages" WikiPermission must still let Comment.jsp tell the two apart.
+     */
+    @Test
+    public void testCommentOnlyPolicyDoesNotImplyCreatePages( @TempDir final Path dir ) throws Exception {
+        final Path policy = dir.resolve( "comment-only.policy" );
+        Files.write( policy, ( "grant principal org.apache.wiki.auth.authorize.Role \"All\" {\n"
+                             + "    permission org.apache.wiki.auth.permissions.PagePermission \"*:*\", \"comment\";\n"
+                             + "};\n" ).getBytes( StandardCharsets.UTF_8 ) );
+        final Properties props = TestEngine.getTestProperties();
+        props.put( AuthorizationManager.POLICY, policy.toAbsolutePath().toString() );
+
+        final TestEngine engine = new TestEngine( props );
+        try {
+            final AuthorizationManager auth = engine.getManager( AuthorizationManager.class );
+            final Session session = WikiSessionTest.anonymousSession( engine );
+
+            // "BrandNewPage" does not exist, so this permission is checked against the non-persisted stub page;
+            // the policy grants it regardless of whether the page exists.
+            Assertions.assertTrue( auth.checkPermission( session, PermissionFactory.getPagePermission( "*:BrandNewPage", "comment" ) ),
+                                    "comment is granted even though the page does not exist" );
+            // createPages was never granted, so Comment.jsp must deny creating "BrandNewPage".
+            Assertions.assertFalse( auth.checkPermission( session, WikiPermission.CREATE_PAGES ), "createPages was not granted" );
+        } finally {
+            engine.stop();
+        }
+    }
+
+    /** With the shipped policy, "comment" and "createPages" are granted together, so commenting on an existing page is unaffected. */
+    @Test
+    public void testShippedPolicyGrantsCreatePagesAlongsideComment() throws Exception {
+        m_engine.saveText( "TestExistingPage626b", "Foo" );
+        try {
+            final Session session = WikiSessionTest.authenticatedSession( m_engine, Users.BOB, Users.BOB_PASS );
+            Assertions.assertTrue( m_engine.getManager( PageManager.class ).pageExists( "TestExistingPage626b" ), "page exists" );
+            Assertions.assertTrue( m_auth.checkPermission( session, PermissionFactory.getPagePermission( "*:TestExistingPage626b", "comment" ) ),
+                                    "comment is granted" );
+            Assertions.assertTrue( m_auth.checkPermission( session, WikiPermission.CREATE_PAGES ), "createPages is also granted" );
+        } finally {
+            m_engine.getManager( PageManager.class ).deletePage( "TestExistingPage626b" );
+        }
+    }
+
     private Permission groupPermission( final String group, final String actions ) {
         return new GroupPermission( m_engine.getApplicationName() + ":" + group, actions );
     }
