@@ -69,6 +69,8 @@ import java.util.NoSuchElementException;
 import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.WeakHashMap;
+import org.apache.wiki.auth.authorize.Group;
+import org.apache.wiki.auth.authorize.GroupManager;
 
 
 /**
@@ -153,15 +155,19 @@ public class DefaultUserManager implements UserManager {
         if ( session.isAuthenticated() ) {
             user = session.getUserPrincipal();
             try {
-                profile = getUserDatabase().find( user.getName() );
+                profile = findExistingProfile( session, user );
                 newProfile = false;
-            } catch( final NoSuchPrincipalException e ) { }
+            } catch( final NoSuchPrincipalException e ) {
+                LOG.debug(e.getMessage(), e);
+        }
         }
 
         if ( newProfile ) {
             profile = getUserDatabase().newProfile();
             if ( user != null ) {
                 profile.setLoginName( user.getName() );
+            } else {
+                LOG.warn("new profile however the user principal is null. this shouldn't happen");
             }
             if ( !profile.isNew() ) {
                 throw new IllegalStateException( "New profile should be marked 'new'. Check your UserProfile implementation." );
@@ -171,6 +177,30 @@ public class DefaultUserManager implements UserManager {
         // Stash the profile for next time
         m_profiles.put( session, profile );
         return profile;
+    }
+
+    /**
+     * Finds the stored profile of an authenticated user. The user principal usually carries the full name, which is not
+     * the wiki name when it has spaces, so the login name is tried first and the user principal name second.
+     */
+    private UserProfile findExistingProfile( final Session session, final Principal user ) throws NoSuchPrincipalException {
+        final Principal login = session.getLoginPrincipal();
+        if( login != null ) {
+            try {
+                return getUserDatabase().findByLoginName( login.getName() );
+            } catch( final NoSuchPrincipalException e ) {
+                LOG.debug( e.getMessage(), e );
+            }
+        }
+        return getUserDatabase().findByWikiName( user.getName() );
+    }
+
+    /**
+     * Two profiles are the same account only if their UIDs match. {@link UserProfile#equals(Object)} compares the
+     * editable display fields instead, so two distinct accounts with the same name and email are indistinguishable to it.
+     */
+    private static boolean isSameAccount( final UserProfile stored, final UserProfile current ) {
+        return current != null && current.getUid() != null && current.getUid().equals( stored.getUid() );
     }
 
     /** {@inheritDoc} */
@@ -194,17 +224,19 @@ public class DefaultUserManager implements UserManager {
         UserProfile otherProfile;
         try {
             otherProfile = getUserDatabase().findByLoginName( profile.getLoginName() );
-            if( otherProfile != null && !otherProfile.equals( oldProfile ) ) {
+            if( otherProfile != null && !isSameAccount( otherProfile, oldProfile ) ) {
                 throw new DuplicateUserException( "security.error.login.taken", profile.getLoginName() );
             }
-        } catch( final NoSuchPrincipalException e ) {
+        } catch (final NoSuchPrincipalException e) {
+            LOG.debug(e.getMessage(), e);
         }
         try {
             otherProfile = getUserDatabase().findByFullName( profile.getFullname() );
-            if( otherProfile != null && !otherProfile.equals( oldProfile ) ) {
+            if( otherProfile != null && !isSameAccount( otherProfile, oldProfile ) ) {
                 throw new DuplicateUserException( "security.error.fullname.taken", profile.getFullname() );
             }
         } catch( final NoSuchPrincipalException e ) {
+            LOG.debug(e.getMessage(), e);
         }
 
         // For new accounts, create approval workflow for user profile save.
@@ -216,7 +248,7 @@ public class DefaultUserManager implements UserManager {
             try {
                 final AuthenticationManager mgr = m_engine.getManager( AuthenticationManager.class );
                 if( !mgr.isContainerAuthenticated() ) {
-                    mgr.login( session, null, profile.getLoginName(), profile.getPassword() );
+                    mgr.login( session, context.getHttpRequest(), profile.getLoginName(), profile.getPassword() );
                 }
             } catch( final WikiException e ) {
                 throw new WikiSecurityException( e.getMessage(), e );
@@ -243,6 +275,7 @@ public class DefaultUserManager implements UserManager {
                 fireEvent( WikiSecurityEvent.PROFILE_SAVE, session, profile );
             }
         }
+        m_profiles.put( session, profile );
     }
 
     /** {@inheritDoc} */
@@ -361,45 +394,113 @@ public class DefaultUserManager implements UserManager {
         UserProfile otherProfile;
         final String fullName = profile.getFullname();
         final String loginName = profile.getLoginName();
+        final String wikiName = profile.getWikiName();
         final String email = profile.getEmail();
 
-        // It's illegal to use as a full name someone else's login name
+        
+        // The wiki name (full name with whitespace stripped, see DefaultUserProfile#setFullname) is always a
+        // resolvable principal, in both 2.x and v3+ ACL logic, so it is checked against the other account's
+        // login name in both directions regardless of which branch below applies.
         try {
-            otherProfile = getUserDatabase().find( fullName );
-            if( otherProfile != null && !profile.equals( otherProfile ) && !fullName.equals( otherProfile.getFullname() ) ) {
+            otherProfile = getUserDatabase().findByWikiName( loginName );
+            if( otherProfile != null && !isSameAccount( otherProfile, profile ) ) {
+                final Object[] args = { loginName };
+                session.addMessage( SESSION_MESSAGES, MessageFormat.format( rb.getString( "security.error.illegalloginname" ), args ) );
+            }
+        } catch( final NoSuchPrincipalException e ) {
+            LOG.debug(e.getMessage(), e);
+            /* It's clean */
+        }
+
+        try {
+            otherProfile = getUserDatabase().findByLoginName( wikiName );
+            if( otherProfile != null && !isSameAccount( otherProfile, profile ) ) {
                 final Object[] args = { fullName };
                 session.addMessage( SESSION_MESSAGES, MessageFormat.format( rb.getString( "security.error.illegalfullname" ), args ) );
             }
-        } catch( final NoSuchPrincipalException e ) { /* It's clean */ }
+        } catch( final NoSuchPrincipalException e ) {
+            LOG.debug(e.getMessage(), e);
+            /* It's clean */
+        }
 
-        // It's illegal to use as a login name someone else's full name
+        if ("true".equalsIgnoreCase(m_engine.getWikiProperties().getProperty(Engine.PROP_USE_2_X_ACL_LOGIC, "false"))) {
+            // 2.x ACL logic additionally resolves the full name itself (not just its wiki-name form) as a principal.
         try {
-            otherProfile = getUserDatabase().find( loginName );
+                otherProfile = getUserDatabase().findByLoginName( fullName );
+                if( otherProfile != null && !isSameAccount( otherProfile, profile ) ) {
+                    final Object[] args = { fullName };
+                    session.addMessage( SESSION_MESSAGES, MessageFormat.format( rb.getString( "security.error.illegalfullname" ), args ) );
+                }
+            } catch( final NoSuchPrincipalException e ) {
+                LOG.debug(e.getMessage(), e);
+                /* It's clean */
+            }
+
+            try {
+                otherProfile = getUserDatabase().findByFullName( loginName );
+                if( otherProfile != null && !isSameAccount( otherProfile, profile ) ) {
+                final Object[] args = { loginName };
+                session.addMessage( SESSION_MESSAGES, MessageFormat.format( rb.getString( "security.error.illegalloginname" ), args ) );
+            }
+            } catch( final NoSuchPrincipalException e ) {
+                LOG.debug(e.getMessage(), e);
+                /* It's clean */
+            }
+        } else {
+            //it's illegal to use a username, email or wiki name as a group name
+            try {
+                Group[] groups = m_engine.getManager(GroupManager.class).getGroupDatabase().groups();
+                for (Group grp : groups) {
+                    if (grp.getName().equals(loginName)) {
+                        final Object[] args = {loginName};
+                        session.addMessage(SESSION_MESSAGES,
+                                MessageFormat.format(rb.getString("security.error.illegalloginname"), args));
+                    }
+                    if (grp.getName().equals(wikiName)) {
+                        final Object[] args = {wikiName};
+                        session.addMessage(SESSION_MESSAGES,
+                                MessageFormat.format(rb.getString("security.error.illegalloginname"), args));
+                    }
+                    if (grp.getName().equals(email)) {
+                        final Object[] args = {email};
+                        session.addMessage(SESSION_MESSAGES,
+                                MessageFormat.format(rb.getString("security.error.illegalloginname"), args));
+                    }
+                }
+            } catch (WikiSecurityException ex) {
+                session.addMessage(SESSION_MESSAGES,
+                        "Processing failed. see log for details.");
+                LOG.error("failed to query for groups", ex);
+            }
+            //wiki names must be unique as well.
+            try {
+                otherProfile = getUserDatabase().findByWikiName(wikiName );
             if( otherProfile != null && !profile.equals( otherProfile ) && !loginName.equals( otherProfile.getLoginName() ) ) {
                 final Object[] args = { loginName };
                 session.addMessage( SESSION_MESSAGES, MessageFormat.format( rb.getString( "security.error.illegalloginname" ), args ) );
             }
-        } catch( final NoSuchPrincipalException e ) { /* It's clean */ }
-
-        // It's illegal to use as a wiki name (full name with whitespace stripped) someone else's wiki name
-        try {
-            otherProfile = getUserDatabase().findByWikiName( profile.getWikiName() );
-            if( otherProfile != null && !profile.equals( otherProfile ) && !loginName.equals( otherProfile.getLoginName() ) ) {
-                final Object[] args = { loginName };
-                session.addMessage( SESSION_MESSAGES, MessageFormat.format( rb.getString( "security.error.illegalloginname" ), args ) );
+            } catch( final NoSuchPrincipalException e ) { 
+                LOG.debug(e.getMessage(), e);
+                /* It's clean */ 
             }
-        } catch( final NoSuchPrincipalException e ) { /* It's clean */ }
+        }
+
 
         // It's illegal to use multiple accounts with the same email
+        if (email != null && email.trim().length() > 0) {
         try {
             otherProfile = getUserDatabase().findByEmail( email );
             if( otherProfile != null && !profile.getUid().equals( otherProfile.getUid() ) // Issue JSPWIKI-1042
                     && !profile.equals( otherProfile ) && StringUtils.lowerCase( email )
                     .equals( StringUtils.lowerCase( otherProfile.getEmail() ) ) ) {
-                final Object[] args = { email };
-                session.addMessage( SESSION_MESSAGES, MessageFormat.format( rb.getString( "security.error.email.taken" ), args ) );
+                    final Object[] args = { email };
+                    session.addMessage( SESSION_MESSAGES, MessageFormat.format( rb.getString( "security.error.email.taken" ), args ) );
+                }
+            } catch( final NoSuchPrincipalException e ) { 
+                LOG.debug(e.getMessage(), e);
+                /* It's clean */ 
             }
-        } catch( final NoSuchPrincipalException e ) { /* It's clean */ }
+        }
     }
 
     /** {@inheritDoc} */
@@ -478,7 +579,7 @@ public class DefaultUserManager implements UserManager {
          */
         public UserProfile getUserInfo( final String uid ) throws NoSuchPrincipalException {
             if( m_manager != null ) {
-                return m_manager.getUserDatabase().find( uid );
+                return m_manager.getUserDatabase().findByUid( uid );
             }
 
             throw new IllegalStateException( "The manager is offline." );
