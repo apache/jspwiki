@@ -16,6 +16,11 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+** 2026-12-29
+
+* _3.0.4-git-2_
+* Bump com.rometools:rome from 2.1.0 to 2.2.0
+
 ** 2026-12-25 Arturo Bernal (abernal AT apache DOT org)**
 
 * _3.0.4-git-1_
