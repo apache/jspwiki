@@ -18,12 +18,15 @@
  */
 package org.apache.wiki.its;
 
+import com.codeborne.selenide.ex.FileNotDownloadedError;
 import org.apache.wiki.pages.Page;
 import org.apache.wiki.pages.haddock.ViewWikiPage;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 import static com.codeborne.selenide.Condition.exist;
 import static com.codeborne.selenide.Condition.not;
@@ -53,6 +56,17 @@ public class AnonymousViewIT extends WithIntegrationTestSetup {
     void anonymousViewImage() throws Exception {
         final File file = Page.download( Page.baseUrl() + "/images/jspwiki_logo_s.png" );
         Assertions.assertTrue( file.exists() );
+        Assertions.assertThrows( FileNotDownloadedError.class, () -> Page.download( Page.baseUrl() + "/images/jspwiki_logo_ss.png" ) );
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void anonymousViewPageSource() throws Exception {
+        final String pageSourceUrl = ViewWikiPage.open( "Main" ).viewPageSourceUrl();
+        Assertions.assertTrue( pageSourceUrl.contains( "skin=raw" ) );
+
+        final File pageSource = Page.download( pageSourceUrl );
+        Assertions.assertTrue( Files.readString( pageSource.toPath(), StandardCharsets.UTF_8 ).contains( "You have successfully installed [JSPWiki|About]." ) );
     }
     
     @Test

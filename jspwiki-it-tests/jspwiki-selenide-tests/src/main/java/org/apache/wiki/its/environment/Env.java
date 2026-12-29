@@ -53,6 +53,12 @@ public class Env {
     /** Janne's password. Default value is {@code myP@5sw0rd}. */
     public static final String LOGIN_JANNE_PASSWORD = System.getProperty( "it-jspwiki.login.janne.password", "myP@5sw0rd" );
 
+    /** Admin's username. Default value is {@code admin}. */
+    public static final String LOGIN_ADMIN_USERNAME = System.getProperty( "it-jspwiki.login.admin.username", "admin" );
+
+    /** Admin's password. Default value is {@code myP@5sw0rd}. */
+    public static final String LOGIN_ADMIN_PASSWORD = System.getProperty( "it-jspwiki.login.admin.password", "myP@5sw0rd" );
+
     public static void setUp() {
         Configuration.headless = Env.TESTS_CONFIG_HEADLESS;
         Configuration.fastSetValue = true; // default value seems to not send `[` or `{` characters to input controls. weird.

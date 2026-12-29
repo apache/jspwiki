@@ -18,7 +18,9 @@
  */
 package org.apache.wiki.its;
 
+import org.apache.wiki.pages.haddock.EditWikiPage;
 import org.apache.wiki.pages.haddock.LoginPage;
+import org.apache.wiki.pages.haddock.UserPreferencesPage;
 import org.apache.wiki.pages.haddock.ViewWikiPage;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -66,6 +68,42 @@ public class LoginIT extends WithIntegrationTestSetup {
         main = login.performLogin( "perry", "mason" );
         Assertions.assertEquals( "JSPWiki: Login", main.title() );
         Assertions.assertEquals( "G’day (anonymous guest)", main.hoverLoginArea().authenticatedText() );
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void logoutClearsAssertedName() {
+        final ViewWikiPage main = LoginPage.open().performLogin();
+        Assertions.assertEquals( "G’day, janne (authenticated)", main.hoverLoginArea().authenticatedText() );
+        Assertions.assertNotNull( main.cookie( UserPreferencesPage.ASSERTED_NAME_COOKIE ) );
+
+        main.clickOnLogout();
+        Assertions.assertEquals( "JSPWiki: Main", main.title() );
+        Assertions.assertEquals( "G’day (anonymous guest)", main.hoverLoginArea().authenticatedText() );
+        Assertions.assertNull( main.cookie( UserPreferencesPage.ASSERTED_NAME_COOKIE ) );
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void redirectAfterLogin() {
+        final String pageName = "RedirectPage" + System.currentTimeMillis();
+        final String content = "This page was created to test redirects.";
+
+        LoginPage.open().performLogin();
+        final ViewWikiPage redirectPage = EditWikiPage.open( pageName ).saveText( content + " [{ALLOW view Authenticated}]", content );
+        Assertions.assertEquals( "JSPWiki: " + pageName, redirectPage.title() );
+        Assertions.assertEquals( content, redirectPage.wikiPageContent() );
+        redirectPage.clickOnLogout();
+
+        // an anonymous user is sent to the login page and, once logged in, back to the requested page
+        final LoginPage login = ViewWikiPage.open( pageName ).shouldRedirectToLogin();
+        Assertions.assertEquals( "JSPWiki: Login", login.title() );
+        Assertions.assertFalse( login.wikiPageContent().contains( content ) );
+
+        final ViewWikiPage afterLogin = login.performLogin();
+        Assertions.assertEquals( pageName, afterLogin.wikiTitle() );
+        Assertions.assertEquals( content, afterLogin.wikiPageContent() );
+        afterLogin.clickOnLogout();
     }
 
 }

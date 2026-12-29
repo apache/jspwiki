@@ -86,7 +86,7 @@
     <oro.version>2.0.8</oro.version>
     <rome.version>2.1.0</rome.version>
     <sandler.version>0.5</sandler.version>
-    <selenide.version>7.19.2</selenide.version>
+    <selenide.version>7.19.4</selenide.version>
     <slf4j.version>2.0.20</slf4j.version>
     <tika.version>3.3.2</tika.version>
     <tomcat.version>10.1.60</tomcat.version>
@@ -108,8 +108,8 @@
     <plugin.remote-resources.version>3.3.0</plugin.remote-resources.version>
     <plugin.resources.version>3.5.0</plugin.resources.version>
     <plugin.source.version>3.4.0</plugin.source.version>
-    <plugin.surefire.version>3.6.1</plugin.surefire.version>
-    <plugin.surefire.junit5-tree-reporter.version>1.5.1</plugin.surefire.junit5-tree-reporter.version>
+    <plugin.surefire.version>3.7.0</plugin.surefire.version>
+    <plugin.surefire.junit5-tree-reporter.version>2.2.1</plugin.surefire.junit5-tree-reporter.version>
     <plugin.surefire.junit5-tree-reporter.enable-console>false</plugin.surefire.junit5-tree-reporter.enable-console>
     <plugin.war.version>3.5.1</plugin.war.version>
     <plugin.inmemdb.version>1.4.3</plugin.inmemdb.version>
@@ -615,7 +615,7 @@
               <bannedDependencies>
                 <excludes>
                   <exclude>org.apache.logging.log4j:log4j-core:(,2.17.0)</exclude>
-                  <!-- the 210 adapters still need this 
+                  <!-- the 210 adapters still need this
                     <exclude>log4j:log4j</exclude>
                     -->
                 </excludes>

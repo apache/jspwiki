@@ -20,16 +20,58 @@ package org.apache.wiki.pages.haddock;
 
 import com.codeborne.selenide.Selenide;
 import org.apache.wiki.its.environment.Env;
+import org.apache.wiki.pages.Page;
 import org.openqa.selenium.By;
-import org.openqa.selenium.WebDriverException;
-import org.openqa.selenium.WebElement;
-import org.openqa.selenium.support.ui.ExpectedConditions;
-import java.time.Duration;
 
 /**
  * Actions available on the Login page.
  */
 public class LoginPage implements HaddockPage {
+
+    /**
+     * Open the login page.
+     *
+     * @return {@link LoginPage} instance, to allow chaining of actions.
+     */
+    public static LoginPage open() {
+        return Page.withUrl( Page.baseUrl() + "/Login.jsp" ).openAs( new LoginPage() );
+    }
+
+    /**
+     * Open the login page on its register tab.
+     *
+     * @return {@link LoginPage} instance, to allow chaining of actions.
+     */
+    public static LoginPage openRegistration() {
+        return Page.withUrl( Page.baseUrl() + "/Login.jsp?tab=register" ).openAs( new LoginPage() );
+    }
+
+    /**
+     * Registers a new user. Once the profile is saved, JSPWiki logs the new user in and sends them to the front page.
+     *
+     * @param loginName login name of the new user.
+     * @param password password of the new user.
+     * @param fullName full name of the new user.
+     * @return {@link ViewWikiPage} instance, to allow chaining of actions.
+     */
+    public ViewWikiPage register( final String loginName, final String password, final String fullName ) {
+        Selenide.$( By.id( "loginname" ) ).val( loginName );
+        Selenide.$( By.id( "password" ) ).val( password );
+        Selenide.$( By.id( "password2" ) ).val( password );
+        Selenide.$( By.id( "fullname" ) ).val( fullName );
+        Selenide.$( By.id( "email" ) ).val( loginName + "@example.com" );
+        HaddockPage.clickAndWaitForNextPage( By.cssSelector( "#editProfile button[name='action'][value='saveProfile']" ) );
+        return new ViewWikiPage();
+    }
+
+    /**
+     * Logs in using Admin username and password.
+     *
+     * @return {@link ViewWikiPage} instance, to allow chaining of actions.
+     */
+    public ViewWikiPage performLoginAsAdmin() {
+        return performLogin( Env.LOGIN_ADMIN_USERNAME, Env.LOGIN_ADMIN_PASSWORD );
+    }
 
     /**
      * Logs in using Janne username and password.
@@ -50,16 +92,8 @@ public class LoginPage implements HaddockPage {
     public ViewWikiPage performLogin(final String login, final String password ) {
         Selenide.$( By.id( "j_username" ) ).val( login );
         Selenide.$( By.id( "j_password" ) ).val( password );
-        final WebElement submit = Selenide.$( By.name( "submitlogin" ) ).toWebElement();
-        submit.click();
         // the page that comes next, the view page or the login page again, is a different one: wait for it to load
-        Selenide.Wait().withTimeout( Duration.ofSeconds( 10L ) ).until( driver -> {
-            try {
-                return ExpectedConditions.stalenessOf( submit ).apply( driver );
-            } catch( final WebDriverException e ) {
-                return true; // the browser has already replaced the document the button belonged to
-            }
-        } );
+        HaddockPage.clickAndWaitForNextPage( By.name( "submitlogin" ) );
 
         return new ViewWikiPage();
     }

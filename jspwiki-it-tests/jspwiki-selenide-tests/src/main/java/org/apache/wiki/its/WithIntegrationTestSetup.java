@@ -18,8 +18,10 @@
  */
 package org.apache.wiki.its;
 
+import com.codeborne.selenide.Selenide;
 import com.codeborne.selenide.junit5.ScreenShooterExtension;
 import org.apache.wiki.its.environment.Env;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -32,6 +34,13 @@ public class WithIntegrationTestSetup {
     @DisabledOnOs(OS.WINDOWS)
     public static void setUp() {
         Env.setUp();
+    }
+
+    /** The browser is shared between tests: drop session and asserted name cookies, so no test depends on the previous one. */
+    @AfterEach
+    @DisabledOnOs(OS.WINDOWS)
+    public void clearCookies() {
+        Selenide.clearBrowserCookies();
     }
 
 }
