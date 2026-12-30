@@ -16,6 +16,13 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+** 2026-12-29 Arturo Bernal (abernal AT apache DOT org)**
+
+* _3.0.4-git-3_
+* `AtomAPIServlet` now checks whether the caller may edit the target page before writing the posted entry, instead of only the normal edit JSPs doing that check
+* `AttributeSanitizerExtension.hasForbiddenScheme()` now decodes HTML character references before comparing against `javascript:`/`vbscript:`/`data:`, since a browser resolves them before it looks at the resulting scheme; also made `escapeHtml` an instance field, since it was a static field shared by every render even though a fresh extension instance is created per render
+* `ListLocksPlugin`, `WeblogArchivePlugin`, `WeblogPlugin` and `IfPlugin` no longer disclose metadata (a lock holder, an archive month, a comment count, a page's existence) about a page the viewer may not view, filtering the same way every other plugin that lists pages already does, through `mayView()`
+
 ** 2026-12-29
 
 * _3.0.4-git-2_
