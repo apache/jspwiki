@@ -16,6 +16,13 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+** 2026-12-29 Arturo Bernal (abernal AT apache DOT org)**
+
+* _2.12.9-git-02_
+* `validateProfile` now also rejects a registered full name whose derived wiki name (the full name with whitespace removed) collides with an existing account's, not only a full name or login name that matches one directly
+* `AtomAPIServlet` now checks whether the caller may edit the target page before writing the posted entry, instead of only the normal edit JSPs doing that check
+* `ListLocksPlugin`, `WeblogArchivePlugin`, `WeblogPlugin` and `IfPlugin` no longer disclose metadata (a lock holder, an archive month, a comment count, a page's existence) about a page the viewer may not view, filtering the same way every other plugin that lists pages already does, through `mayView()`
+
 ** 2026-12-28 Arturo Bernal (abernal AT apache DOT org)**
 
 * _2.12.9-git-01_
