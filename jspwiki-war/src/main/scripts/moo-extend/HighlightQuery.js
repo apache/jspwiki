@@ -68,6 +68,6 @@ function HighlightQuery( node, query, template ){
                 return index % 2 ? part.replace( matchQuery, template || "<mark>$&</mark>" ) : part.escapeHtml();
             }).join("");
 
-        }, true /* includePreCodeNodes */ );
+        }, true /* includePreCodeNodes */, false /* includeEmptyNodes */, true /* allowHtml: wraps matches in <mark> */ );
     }
 }

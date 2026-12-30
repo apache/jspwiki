@@ -66,13 +66,13 @@
           <td>
             <fmt:message key="${decision.messageKey}">
               <c:forEach var="messageArg" items="${activeWorkflows[decision.workflowId].messageArguments}">
-                <fmt:param>${messageArg}</fmt:param>
+                <fmt:param><c:out value="${messageArg}"/></fmt:param>
               </c:forEach>
             </fmt:message>
           </td>
 
           <%-- Requester --%>
-          <td>${activeWorkflows[decision.workflowId].owner.name}</td>
+          <td><c:out value="${activeWorkflows[decision.workflowId].owner.name}"/></td>
 
           <%-- When did the actor start this step? --%>
           <td>
@@ -102,8 +102,16 @@
           <td colspan="5">
                 <c:forEach var="fact" items="${decision.facts}">
                   <p><fmt:message key="${fact.messageKey}" /></p>
-                    <pre><c:out escapeXml="false" value="${fn:trim(fact.value)}" /></pre>
-                    <%-- may contain a full dump for a version diff,  ico save-wiki-page   approval flow --%>
+                    <%-- fact.diffText is the only fact that is pre-rendered HTML (a version diff); every other
+                         fact is plain text supplied by the submitter and must be escaped --%>
+                    <c:choose>
+                      <c:when test="${fact.messageKey == 'fact.diffText'}">
+                        <pre><c:out escapeXml="false" value="${fn:trim(fact.value)}" /></pre>
+                      </c:when>
+                      <c:otherwise>
+                        <pre><c:out value="${fn:trim(fact.value)}" /></pre>
+                      </c:otherwise>
+                    </c:choose>
                 </c:forEach>
           </td>
         </tr>
