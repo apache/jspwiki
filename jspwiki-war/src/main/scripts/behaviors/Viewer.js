@@ -48,6 +48,14 @@ this.Viewer = {
         var result = {};
 
         if( typeOf(url) == "element" ){ url = url.src || url.href; }
+
+        //a non-http(s) scheme (eg "urn:", which has no "//") is kept as an opaque string
+        //by the browser, so quotes and angle brackets that the server escaped reach this
+        //code unescaped through a.href; a real http(s) url never contains them, since the
+        //browser percent-encodes its path, query and fragment. A relative path (no scheme)
+        //is left alone.
+        if( (/^[a-z][a-z0-9+.-]*:/i).test(url) && !(/^https?:\/\//i).test(url) ){ return result; }
+
         this.LIB.some( function(item){
 
             return url.test( item[0], "i" )

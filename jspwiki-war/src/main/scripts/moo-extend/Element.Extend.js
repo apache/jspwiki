@@ -486,6 +486,10 @@ Element.implement({
         includePreCodeNodes - (bool) skip/process html <PRE> or <CODE> nodes
                                      which contain pre-formatted text
         includedEmptyNodes - (bool) skip/process empty text nodes
+        allowHtml - (bool) fn() deliberately returns markup (eg "<mark>...</mark>") that must be
+                           parsed as html; when false (the default), fn()'s result is always kept
+                           as plain text, even when it happens to contain a "<", so that text the
+                           server already escaped can never be turned into live html by fn()
 
     Example:
         $('#my_div').stringReplace('half empty', 'half full');
@@ -502,7 +506,7 @@ Element.implement({
         this.mapTextNodes( function(s){ return s.replace(findRegExp, replace); });
     }
     */
-    mapTextNodes: function(fn, includePreCodeNodes, includeEmptyNodes){
+    mapTextNodes: function(fn, includePreCodeNodes, includeEmptyNodes, allowHtml){
 
         var dummy = new Element("p"),
             hasHTML = RegExp( /</ ),
@@ -524,7 +528,7 @@ Element.implement({
 
                         s = fn( n.nodeValue );
 
-                        if( hasHTML.test(s) ){
+                        if( allowHtml && hasHTML.test(s) ){
 
                             //seems like we are trying to replace text with some complex html
                             dummy.innerHTML = s;

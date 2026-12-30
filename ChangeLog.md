@@ -16,6 +16,14 @@ KIND, either express or implied.  See the License for the
 specific language governing permissions and limitations
 under the License.
 -->
+** 2026-12-30 Arturo Bernal (abernal AT apache DOT org)**
+
+* _2.12.9-git-03_
+* `Viewer.js`: a video-embed match is only taken from an actual `http(s)` url now, since any other scheme (eg `urn:`) is kept as an opaque string by the browser and can carry characters a real url never would
+* `AddCSS.js`: `%%add-css [page]` only follows a same-origin wiki page now, never an attachment or another host, since the fetched response is parsed into the DOM before the page-content filter is applied
+* `Element.mapTextNodes` (used by `%%caps` and search-term highlighting): a callback's result is only parsed as html when the caller explicitly opts in; `%%caps` does not, so its output is always kept as text
+* `WorkflowContent.jsp` (both templates): the requester name and the per-decision message arguments are escaped like every other field on the page, and a decision's facts are escaped too, except the one that is already a rendered diff
+
 ** 2026-12-29 Arturo Bernal (abernal AT apache DOT org)**
 
 * _2.12.9-git-02_

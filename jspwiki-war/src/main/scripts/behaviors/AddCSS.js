@@ -111,9 +111,18 @@ function AddCSS(element) {
     if (element.innerHTML.test(/^\s*<a class="wikipage" href="([^"]+)">/)) {
 
         //%%add-css [some-wikipage] /%
+        //the "wikipage" class is a plain link attribute, so the author can put it on any
+        //link, not only an actual wiki page; Request.HTML parses the whole response as
+        //live DOM before the div.add-css filter below ever applies, so an attachment or a
+        //cross-origin url would run any handler it contains - only follow an actual
+        //same-origin wiki page, never an attachment
+        var link = document.createElement("a");
+        link.href = RegExp.$1;
+        if( link.origin !== location.origin || link.pathname.contains("/attach/") ){ return; }
+
         //read another wiki page, and select all div.page-content div.add-css blocks
         new Request.HTML({
-            url: RegExp.$1,
+            url: link.href,
             filter: "div.page-content div.add-css",
             onSuccess: insertStyle,
             evalScripts: false

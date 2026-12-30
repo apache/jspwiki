@@ -114,7 +114,16 @@
               <div class="hideDiv" id="<c:out value='decision.${decision.workflow.id}'/>">
                 <c:forEach var="fact" items="${decision.facts}">
                   <h5><fmt:message key="${fact.messageKey}" /></h5>
-                  <p><c:out escapeXml="false" value="${fact.value}"/></p>
+                  <%-- fact.diffText is the only fact that is pre-rendered HTML (a version diff); every other
+                       fact is plain text supplied by the submitter and must be escaped --%>
+                  <c:choose>
+                    <c:when test="${fact.messageKey == 'fact.diffText'}">
+                      <p><c:out escapeXml="false" value="${fact.value}"/></p>
+                    </c:when>
+                    <c:otherwise>
+                      <p><c:out value="${fact.value}"/></p>
+                    </c:otherwise>
+                  </c:choose>
                 </c:forEach>
               </div>
             </td>
