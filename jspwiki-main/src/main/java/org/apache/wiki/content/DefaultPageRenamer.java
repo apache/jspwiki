@@ -27,6 +27,8 @@ import org.apache.wiki.api.core.Page;
 import org.apache.wiki.api.exceptions.ProviderException;
 import org.apache.wiki.api.exceptions.WikiException;
 import org.apache.wiki.attachment.AttachmentManager;
+import org.apache.wiki.auth.AuthorizationManager;
+import org.apache.wiki.auth.permissions.PagePermission;
 import org.apache.wiki.event.WikiEventManager;
 import org.apache.wiki.event.WikiPageRenameEvent;
 import org.apache.wiki.pages.PageManager;
@@ -177,6 +179,13 @@ public class DefaultPageRenamer implements PageRenamer {
             }
             
             final Page p = engine.getManager( PageManager.class ).getPage( pageName );
+
+            //  A referrer is rewritten on the renaming user's behalf; skip it if that user could not edit it directly.
+            if( !engine.getManager( AuthorizationManager.class )
+                       .checkPermission( context.getWikiSession(), new PagePermission( p, PagePermission.EDIT_ACTION ) ) ) {
+                LOG.warn( "Skipping rename-triggered rewrite of '{}': user lacks edit permission on it.", pageName );
+                continue;
+            }
 
             final String sourceText = engine.getManager( PageManager.class ).getPureText( p );
             String newText = replaceReferrerString(sourceText, fromPage.getName(), toPage.getName() );
