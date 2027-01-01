@@ -648,6 +648,18 @@ public class PageRenamerTest {
         Assertions.assertEquals( "[{SET alias='Moved'}]", data.trim() );
     }
 
+    /** A referrer the renaming user cannot edit directly must not be rewritten as a side effect of the rename. */
+    @Test
+    public void testReferrerWithoutEditPermissionIsNotRewritten() throws Exception {
+        m_engine.saveText( "Handbook", "handbook text" );
+        m_engine.saveText( "Protected", "secret salary data [Handbook] [{ALLOW view,edit Admin}]" );
+
+        rename( "Handbook", "FooTest" );
+
+        final String data = m_engine.getManager( PageManager.class ).getPureText( "Protected", WikiProvider.LATEST_VERSION );
+        Assertions.assertEquals( "secret salary data [Handbook] [{ALLOW view,edit Admin}]", data.trim(), "referrer without edit permission must not be rewritten" );
+    }
+
     /** Text around the parameter is preserved verbatim. */
     @Test
     public void testSpacingInsideInvocationIsPreserved() throws Exception {
