@@ -180,7 +180,7 @@ public class BugReportHandler implements Plugin {
      */
     private String findNextPage( final Context context, final String title, final String baseName ) {
         return Synchronizer.synchronize(lock, () -> {
-            final String basicPageName = ( ( baseName != null ) ? baseName : "Bug" ) + MarkupParser.cleanLink( title );
+            final String basicPageName = ( ( baseName != null ) ? MarkupParser.cleanLink( baseName ) : "Bug" ) + MarkupParser.cleanLink( title );
             final Engine engine = context.getEngine();
 
             String pageName = basicPageName;
