@@ -23,6 +23,8 @@ import org.apache.logging.log4j.Logger;
 import org.apache.wiki.api.core.Engine;
 import org.apache.wiki.api.core.Page;
 import org.apache.wiki.api.exceptions.ProviderException;
+import org.apache.wiki.auth.AuthorizationManager;
+import org.apache.wiki.auth.permissions.PagePermission;
 import org.apache.wiki.pages.PageManager;
 import org.apache.wiki.render.RenderingManager;
 
@@ -102,6 +104,11 @@ public class InsertPageTag extends WikiTagBase {
             if( !engine.getManager( PageManager.class ).wikiPageExists(insertedPage) ) return SKIP_BODY;
         } else {
             insertedPage = engine.getManager( PageManager.class ).getPage( m_pageName );
+        }
+
+        if( insertedPage != null && !engine.getManager( AuthorizationManager.class )
+                .checkPermission( m_wikiContext.getWikiSession(), new PagePermission( insertedPage, PagePermission.VIEW_ACTION ) ) ) {
+            return SKIP_BODY;
         }
 
         if( insertedPage != null ) {
