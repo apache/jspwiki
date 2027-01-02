@@ -48,6 +48,7 @@ import java.io.IOException;
  *  <UL>
  *    <LI>page - Page name to refer to.  Default is the current page.
  *    <li>mode - In which format to insert the page.  Can be either "plain" or "html".
+ *    <li>checkViewPermission - Whether to require view permission on the inserted page.  Defaults to "false".
  *  </UL>
  *
  *  @since 2.0
@@ -62,12 +63,14 @@ public class InsertPageTag extends WikiTagBase {
 
     protected String m_pageName;
     private   int    m_mode = HTML;
+    private   boolean m_checkViewPermission = false;
 
     @Override
     public void initTag() {
         super.initTag();
         m_pageName = null;
         m_mode = HTML;
+        m_checkViewPermission = false;
     }
 
     public void setPage( final String page )
@@ -88,6 +91,17 @@ public class InsertPageTag extends WikiTagBase {
         }
     }
 
+    /**
+     *  Whether to require view permission on the inserted page before rendering it. Defaults to {@code false},
+     *  which keeps the long-standing behaviour used by template furniture (LeftMenu, TitleBox, etc.) that is
+     *  never meant to be access-controlled on its own. Set to {@code true} where the inserted page is itself
+     *  user content that may carry a stricter ACL than the page it is being transcluded into, such as a blog
+     *  entry's comments page.
+     */
+    public void setCheckViewPermission( final boolean checkViewPermission ) {
+        m_checkViewPermission = checkViewPermission;
+    }
+
     @Override
     public final int doWikiStartTag() throws IOException, ProviderException {
         final Engine engine = m_wikiContext.getEngine();
@@ -106,7 +120,7 @@ public class InsertPageTag extends WikiTagBase {
             insertedPage = engine.getManager( PageManager.class ).getPage( m_pageName );
         }
 
-        if( insertedPage != null && !engine.getManager( AuthorizationManager.class )
+        if( insertedPage != null && m_checkViewPermission && !engine.getManager( AuthorizationManager.class )
                 .checkPermission( m_wikiContext.getWikiSession(), new PagePermission( insertedPage, PagePermission.VIEW_ACTION ) ) ) {
             return SKIP_BODY;
         }

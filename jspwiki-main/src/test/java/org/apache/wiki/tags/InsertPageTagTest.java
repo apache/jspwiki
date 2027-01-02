@@ -41,9 +41,26 @@ public class InsertPageTagTest {
         m_engine.stop();
     }
 
-    /** A page restricted to a role the visitor doesn't hold must not be inserted, e.g. a blog comments page transcluded into its entry. */
+    /** With checkViewPermission set, a page restricted to a role the visitor doesn't hold must not be inserted,
+     *  e.g. a blog comments page transcluded into its entry. */
     @Test
-    public void testRestrictedPageIsNotInserted() throws Exception {
+    public void testRestrictedPageIsNotInsertedWhenViewPermissionIsChecked() throws Exception {
+        m_engine.saveText( "Viewer", "the page the visitor is looking at" );
+        m_engine.saveText( "Secret", "classified content [{ALLOW view Admin}]" );
+
+        final JspWriter out = Mockito.mock( JspWriter.class );
+        final InsertPageTag tag = tag( "Secret", out );
+        tag.setCheckViewPermission( true );
+
+        tag.doWikiStartTag();
+
+        Mockito.verify( out, Mockito.never() ).print( Mockito.anyString() );
+    }
+
+    /** Without checkViewPermission, a restricted page is still inserted regardless of ACL, as template furniture
+     *  (LeftMenu, TitleBox, etc.) always has been and needs to keep being. */
+    @Test
+    public void testRestrictedPageIsInsertedWhenViewPermissionIsNotChecked() throws Exception {
         m_engine.saveText( "Viewer", "the page the visitor is looking at" );
         m_engine.saveText( "Secret", "classified content [{ALLOW view Admin}]" );
 
@@ -52,10 +69,12 @@ public class InsertPageTagTest {
 
         tag.doWikiStartTag();
 
-        Mockito.verify( out, Mockito.never() ).print( Mockito.anyString() );
+        final ArgumentCaptor< String > printed = ArgumentCaptor.forClass( String.class );
+        Mockito.verify( out ).print( printed.capture() );
+        Assertions.assertTrue( printed.getValue().contains( "classified content" ), printed.getValue() );
     }
 
-    /** A page with no ACL, or one the visitor may view, is inserted as before. */
+    /** A page with no ACL is inserted as before, whether or not the permission check is requested. */
     @Test
     public void testUnrestrictedPageIsInserted() throws Exception {
         m_engine.saveText( "Viewer", "the page the visitor is looking at" );
@@ -63,6 +82,7 @@ public class InsertPageTagTest {
 
         final JspWriter out = Mockito.mock( JspWriter.class );
         final InsertPageTag tag = tag( "Public", out );
+        tag.setCheckViewPermission( true );
 
         tag.doWikiStartTag();
 
