@@ -120,7 +120,7 @@ ISWEBLOG= <%= Context.findContext( pageContext ).getPage().getAttribute( /*ATTR_
     <div class="weblogcommentstitle">
       <fmt:message key="blog.commenttitle"/>
     </div>
-    <div class="weblogcomments"><wiki:InsertPage page="${blogcommentpage}" /></div>
+    <div class="weblogcomments"><wiki:InsertPage page="${blogcommentpage}" checkViewPermission="true" /></div>
   </wiki:PageExists>
   </c:if>
 </wiki:PageExists>

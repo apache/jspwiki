@@ -90,7 +90,7 @@
   <% if( ! blogcommentpage.equals("") ) { %>
   <wiki:PageExists page="<%= blogcommentpage%>">
 	<div class="weblogcommentstitle"><fmt:message key="blog.commenttitle"/></div>
-    <div class="weblogcomments"><wiki:InsertPage page="<%= blogcommentpage%>" /></div>
+    <div class="weblogcomments"><wiki:InsertPage page="<%= blogcommentpage%>" checkViewPermission="true" /></div>
   </wiki:PageExists>
   <% }; %>
   <div class="information">	
